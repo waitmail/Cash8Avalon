@@ -5537,14 +5537,14 @@ namespace Cash8Avalon
             Console.WriteLine($"✓ Перед  Попытка обработать акции по штрихкодам");
             foreach (string barcode in action_barcode_list)
             {
-                processingOfActions.to_define_the_action_dt(barcode);
+                await processingOfActions.to_define_the_action_dt(barcode);
             }
 
             Console.WriteLine($"✓ После обработки акции по штрихкодам");
             Console.WriteLine($"✓ Перед  Попытка обработать акции по клиентам");
             if (client.Tag != null)
             {
-                processingOfActions.to_define_the_action_personal_dt(this.client.Tag.ToString());
+                await processingOfActions.to_define_the_action_personal_dt(this.client.Tag.ToString());
             }
 
             Console.WriteLine($"✓ После обработки акции по клиентам и перед основной обработкой акций ");

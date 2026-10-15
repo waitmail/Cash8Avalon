@@ -68,32 +68,77 @@ namespace Cash8Avalon
             }
         }
 
+        // /// <summary>
+        // /// Получает баланс продаж/возвратов для маркировки из БД
+        // /// </summary>
+        // public int GetMarkingBalance(string markingCode)
+        // {
+        //     string query = @"
+        //     SELECT COALESCE(
+        //         SUM(
+        //             CASE 
+        //                 WHEN ch.check_type = 0 THEN 1
+        //                 WHEN ch.check_type = 1 THEN -1
+        //                 ELSE 0
+        //             END
+        //         ), 0
+        //     ) as balance
+        //     FROM checks_table ct
+        //     INNER JOIN checks_header ch ON ct.guid = ch.guid
+        //     WHERE ct.item_marker = @markingCode
+        //         AND ch.check_type IN (0, 1)
+        //         AND ch.its_deleted = 0;";
+        //
+        //     using (NpgsqlConnection conn = MainStaticClass.NpgsqlConn())
+        //     using (NpgsqlCommand command = new NpgsqlCommand(query, conn))
+        //     {
+        //         conn.Open();
+        //         command.Parameters.AddWithValue("@markingCode", markingCode);
+        //
+        //         var result = command.ExecuteScalar();
+        //         return Convert.ToInt32(result ?? 0);
+        //     }
+        // }
+        
         /// <summary>
-        /// Получает баланс продаж/возвратов для маркировки из БД
+        /// Баланс продаж/возвратов кода маркировки.
+        /// excludeCheckGuid — guid ТЕКУЩЕГО документа (checks_header.guid):
+        /// красный (нефискализированный) чек при повторном открытии
+        /// не должен считать сам себя продажей.
         /// </summary>
-        public int GetMarkingBalance(string markingCode)
+        public int GetMarkingBalance(string markingCode, string excludeCheckGuid = null)
         {
             string query = @"
-            SELECT COALESCE(
-                SUM(
-                    CASE 
-                        WHEN ch.check_type = 0 THEN 1
-                        WHEN ch.check_type = 1 THEN -1
-                        ELSE 0
-                    END
-                ), 0
-            ) as balance
-            FROM checks_table ct
-            INNER JOIN checks_header ch ON ct.guid = ch.guid
-            WHERE ct.item_marker = @markingCode
-                AND ch.check_type IN (0, 1)
-                AND ch.its_deleted = 0;";
+        SELECT COALESCE(SUM(
+                   CASE
+                       WHEN ch.check_type = 0 THEN 1
+                       WHEN ch.check_type = 1 THEN -1
+                       ELSE 0
+                   END), 0) AS balance
+        FROM checks_table ct
+        INNER JOIN checks_header ch ON ct.guid = ch.guid
+        WHERE ct.item_marker = @markingCode
+          AND ch.check_type IN (0, 1)
+          AND ch.its_deleted = 0";
+
+            // Условие добавляем только при наличии guid:
+            // "ch.guid <> @p" с NULL-параметром отфильтрует ВСЕ строки (x <> NULL = NULL)
+            if (!string.IsNullOrEmpty(excludeCheckGuid))
+            {
+                // ::text — чтобы работало и если колонка uuid, и если varchar
+                query += " AND ch.guid::text <> @excludeCheckGuid";
+            }
 
             using (NpgsqlConnection conn = MainStaticClass.NpgsqlConn())
             using (NpgsqlCommand command = new NpgsqlCommand(query, conn))
             {
                 conn.Open();
                 command.Parameters.AddWithValue("@markingCode", markingCode);
+
+                if (!string.IsNullOrEmpty(excludeCheckGuid))
+                {
+                    command.Parameters.AddWithValue("@excludeCheckGuid", excludeCheckGuid);
+                }
 
                 var result = command.ExecuteScalar();
                 return Convert.ToInt32(result ?? 0);
@@ -368,9 +413,10 @@ namespace Cash8Avalon
                             }
                             else
                             {
-                                if (GetMarkingBalance(mark_str) > 0)
+                                //if (GetMarkingBalance(mark_str) > 0)
+                                if (GetMarkingBalance(mark_str, cash_Check.guid) > 0)
                                 {
-                                    await MessageBox.Show("Данный код марикровки найден в уже проданных.", "Ошибка при продаже марикрованного товара", MessageBoxButton.OK, MessageBoxType.Error, cash_Check);
+                                    await MessageBox.Show("Данный код маркировки найден в уже проданных.", "Ошибка при продаже марикрованного товара", MessageBoxButton.OK, MessageBoxType.Error, cash_Check);
                                     result_check = false;
                                     return result_check;
                                 }

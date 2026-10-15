@@ -72,7 +72,7 @@ namespace Cash8Avalon
             }
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                     conn.Dispose();
@@ -137,7 +137,7 @@ namespace Cash8Avalon
             }
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                 }
@@ -248,7 +248,7 @@ namespace Cash8Avalon
        * и добвление его в табличную часть
        * стандартное добавление товара
        */
-        public async void find_barcode_or_code_in_tovar_dt(string barcode)
+        public async Task find_barcode_or_code_in_tovar_dt(string barcode)
         {
             NpgsqlConnection conn = null;
 
@@ -319,7 +319,7 @@ namespace Cash8Avalon
             }
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                     // conn.Dispose();
@@ -522,7 +522,7 @@ namespace Cash8Avalon
                         //start_action = DateTime.Now;
                         if (show_messages)//В этой акции в любом случае всплывающие окна, в предварительном расчёте она не будет участвовать
                         {
-                            action_6_dt(num_doc, comment, sum, marker);
+                            await action_6_dt(num_doc, comment, sum, marker);
                         }
                         //write_time_execution(reader[1].ToString(), tip_action.ToString());
                     }
@@ -592,7 +592,7 @@ namespace Cash8Avalon
                     }
                     else if (tip_action == 13)
                     {
-                        action_13_dt(num_doc);
+                        await action_13_dt(num_doc);
                     }
                     else
                     {
@@ -658,7 +658,7 @@ namespace Cash8Avalon
             }
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                     conn.Dispose();
@@ -865,7 +865,7 @@ namespace Cash8Avalon
             }
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                     conn.Dispose();
@@ -874,111 +874,111 @@ namespace Cash8Avalon
             //MessageBox.Show(total_seconnds.ToString());
         }
         
-        /// <summary>
-        /// Для Евы напоминание о подарке
-        /// После сработки всех акций 
-        /// 1.Сначала в табличной части проверяем товары которые не участвовали в акциях
-        /// 2.Формируем список акций 2 типа(скидочные) которые в периоде действия и в них максимальный номер списка=2
-        /// 3.Последовательно проверяем свободные товары на вхождение во 2-й список этих акций подокументно и выводим первые 10 позиций 1 списка в сообщение 
-        /// </summary>
-        /// <param name="num_doc"></param>
-        private void load_list1_action2_dt()
-        {
-            string list_code_tovar = "";
+        // /// <summary>
+        // /// Для Евы напоминание о подарке
+        // /// После сработки всех акций 
+        // /// 1.Сначала в табличной части проверяем товары которые не участвовали в акциях
+        // /// 2.Формируем список акций 2 типа(скидочные) которые в периоде действия и в них максимальный номер списка=2
+        // /// 3.Последовательно проверяем свободные товары на вхождение во 2-й список этих акций подокументно и выводим первые 10 позиций 1 списка в сообщение 
+        // /// </summary>
+        // /// <param name="num_doc"></param>
+        // private async void load_list1_action2_dt()
+        // {
+        //     string list_code_tovar = "";
+        //
+        //     foreach (DataRow row in dt.Rows)
+        //     {
+        //         //index++;
+        //         if (Convert.ToInt32(row["action2"]) > 0)//Этот товар уже участвовал в акции значит его пропускаем                  
+        //         {
+        //             continue;
+        //         }
+        //
+        //         list_code_tovar += row["tovar_code"].ToString() + ",";
+        //     }
+        //
+        //     if (list_code_tovar == "")
+        //     {
+        //         return;
+        //     }
+        //     NpgsqlConnection conn = MainStaticClass.NpgsqlConn();
+        //     try
+        //     {
+        //         conn.Open();
+        //         string query = "SELECT action_header.num_doc FROM action_header " +
+        //             " LEFT JOIN action_table ON action_header.num_doc = action_table.num_doc " +
+        //             " WHERE tip = 2 AND  '" + DateTime.Now.ToString("dd-MM-yyyy") + "' between date_started AND date_end " +
+        //             " AND action_table.code_tovar in (" + list_code_tovar.Substring(0, list_code_tovar.Length - 1) +
+        //             " ) AND action_table.num_list = 2 GROUP BY action_header.num_doc HAVING MAX(action_table.num_list)=2 ";
+        //         NpgsqlCommand command = new NpgsqlCommand(query, conn);
+        //         NpgsqlDataReader reader = command.ExecuteReader();
+        //         while (reader.Read())
+        //         {
+        //             await show_list1_dt(reader[0].ToString());
+        //         }
+        //     }
+        //     catch (NpgsqlException ex)
+        //     {
+        //         MessageBoxHelper.Show("Ошибка при подсказке по 2 акции" + ex.Message);
+        //     }
+        //     catch (Exception ex)
+        //     {
+        //         MessageBoxHelper.Show("Ошибка при подсказке по 2 акции" + ex.Message);
+        //     }
+        //     finally
+        //     {
+        //         if (conn.State == ConnectionState.Open)
+        //         {
+        //             conn.Close();
+        //         }
+        //     }
+        // }
 
-            foreach (DataRow row in dt.Rows)
-            {
-                //index++;
-                if (Convert.ToInt32(row["action2"]) > 0)//Этот товар уже участвовал в акции значит его пропускаем                  
-                {
-                    continue;
-                }
-
-                list_code_tovar += row["tovar_code"].ToString() + ",";
-            }
-
-            if (list_code_tovar == "")
-            {
-                return;
-            }
-            NpgsqlConnection conn = MainStaticClass.NpgsqlConn();
-            try
-            {
-                conn.Open();
-                string query = "SELECT action_header.num_doc FROM action_header " +
-                    " LEFT JOIN action_table ON action_header.num_doc = action_table.num_doc " +
-                    " WHERE tip = 2 AND  '" + DateTime.Now.ToString("dd-MM-yyyy") + "' between date_started AND date_end " +
-                    " AND action_table.code_tovar in (" + list_code_tovar.Substring(0, list_code_tovar.Length - 1) +
-                    " ) AND action_table.num_list = 2 GROUP BY action_header.num_doc HAVING MAX(action_table.num_list)=2 ";
-                NpgsqlCommand command = new NpgsqlCommand(query, conn);
-                NpgsqlDataReader reader = command.ExecuteReader();
-                while (reader.Read())
-                {
-                    show_list1_dt(reader[0].ToString());
-                }
-            }
-            catch (NpgsqlException ex)
-            {
-                MessageBoxHelper.Show("Ошибка при подсказке по 2 акции" + ex.Message);
-            }
-            catch (Exception ex)
-            {
-                MessageBoxHelper.Show("Ошибка при подсказке по 2 акции" + ex.Message);
-            }
-            finally
-            {
-                if (conn.State == ConnectionState.Open)
-                {
-                    conn.Close();
-                }
-            }
-        }
-
-        /// <summary>
-        /// вывести сообщение по 1 списку в акции 2 типа 
-        /// </summary>
-        /// <param name="num_doc"></param>
-        private async Task show_list1_dt(string num_doc)
-        {
-            NpgsqlConnection conn = MainStaticClass.NpgsqlConn();
-            try
-            {
-                conn.Open();
-                string query = "SELECT tovar.name FROM public.action_table LEFT JOIN tovar ON action_table.code_tovar = tovar.code where num_doc=" + num_doc + " and num_list= 1 limit 10";
-                NpgsqlCommand command = new NpgsqlCommand(query, conn);
-                NpgsqlDataReader reader = command.ExecuteReader();
-                string result = "";
-                while (reader.Read())
-                {
-                    result += reader[0].ToString().Trim() + "\r\n";
-                }
-                if (result != "")
-                {
-                    //MessageBox.Show(result,"Для сработки акции необходимо добавить любую позицию ИЗ ... ");
-                    //MyMessageBox myMessageBox = new MyMessageBox();
-                    //myMessageBox.text_message.Text = result;
-                    //myMessageBox.Text = " Для сработки акции необходимо добавить любую позицию ИЗ ... ";
-                    //myMessageBox.text_message.TextAlign = HorizontalAlignment.Left;
-                    //myMessageBox.ShowDialog();
-                    await MessageBoxHelper.Show(" Для сработки акции необходимо добавить любую позицию ИЗ ...\r\n" + result,"Подсказка по акции 2 типа",MessageBoxButton.OK,MessageBoxType.Info);
-                }
-            }
-            catch (NpgsqlException ex)
-            {
-                await MessageBoxHelper.Show("Ошибка при подсказке по 2 акции" + ex.Message);
-            }
-            catch (Exception ex)
-            {
-                await MessageBoxHelper.Show("Ошибка при подсказке по 2 акции" + ex.Message);
-            }
-            finally
-            {
-                if (conn.State == ConnectionState.Open)
-                {
-                    conn.Close();
-                }
-            }
-        }
+        // /// <summary>
+        // /// вывести сообщение по 1 списку в акции 2 типа 
+        // /// </summary>
+        // /// <param name="num_doc"></param>
+        // private async Task show_list1_dt(string num_doc)
+        // {
+        //     NpgsqlConnection conn = MainStaticClass.NpgsqlConn();
+        //     try
+        //     {
+        //         conn.Open();
+        //         string query = "SELECT tovar.name FROM public.action_table LEFT JOIN tovar ON action_table.code_tovar = tovar.code where num_doc=" + num_doc + " and num_list= 1 limit 10";
+        //         NpgsqlCommand command = new NpgsqlCommand(query, conn);
+        //         NpgsqlDataReader reader = command.ExecuteReader();
+        //         string result = "";
+        //         while (reader.Read())
+        //         {
+        //             result += reader[0].ToString().Trim() + "\r\n";
+        //         }
+        //         if (result != "")
+        //         {
+        //             //MessageBox.Show(result,"Для сработки акции необходимо добавить любую позицию ИЗ ... ");
+        //             //MyMessageBox myMessageBox = new MyMessageBox();
+        //             //myMessageBox.text_message.Text = result;
+        //             //myMessageBox.Text = " Для сработки акции необходимо добавить любую позицию ИЗ ... ";
+        //             //myMessageBox.text_message.TextAlign = HorizontalAlignment.Left;
+        //             //myMessageBox.ShowDialog();
+        //             await MessageBoxHelper.Show(" Для сработки акции необходимо добавить любую позицию ИЗ ...\r\n" + result,"Подсказка по акции 2 типа",MessageBoxButton.OK,MessageBoxType.Info);
+        //         }
+        //     }
+        //     catch (NpgsqlException ex)
+        //     {
+        //         await MessageBoxHelper.Show("Ошибка при подсказке по 2 акции" + ex.Message);
+        //     }
+        //     catch (Exception ex)
+        //     {
+        //         await MessageBoxHelper.Show("Ошибка при подсказке по 2 акции" + ex.Message);
+        //     }
+        //     finally
+        //     {
+        //         if (conn.State == ConnectionState.Open)
+        //         {
+        //             conn.Close();
+        //         }
+        //     }
+        // }
 
         /// <summary>
         /// обработка акций вызывается в двух режимах
@@ -986,7 +986,7 @@ namespace Cash8Avalon
         /// 2. С вызовом всех дополнительных окон, окончательный рассчет
         /// </summary>
         /// <param name="show_query_window_barcode"></param>
-        public async void to_define_the_action_dt(string barcode)
+        public async Task to_define_the_action_dt(string barcode)
         {
 
             if (!check_and_create_checks_table_temp())
@@ -1069,10 +1069,10 @@ namespace Cash8Avalon
                         {
                             if (LoadActionDataInMemory.AllActionData2 == null || LoadActionDataInMemory.AllActionData2.Count == 0)
                             {
-                                await action_2_dt(num_doc, persent, comment);
-                            }
-                            else
-                            {
+                                 await action_2_dt(num_doc, persent, comment);
+                             }
+                             else
+                             {
                                 await action_2_dt(num_doc, persent, comment, LoadActionDataInMemory.AllActionData2);
                             }
                         }
@@ -1222,7 +1222,7 @@ namespace Cash8Avalon
             }
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                     // conn.Dispose();
@@ -1274,7 +1274,7 @@ namespace Cash8Avalon
 
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                 }
@@ -1323,7 +1323,7 @@ namespace Cash8Avalon
 
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                 }
@@ -1489,7 +1489,7 @@ namespace Cash8Avalon
             }
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                 }
@@ -1548,7 +1548,7 @@ namespace Cash8Avalon
             }
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                 }
@@ -1599,7 +1599,7 @@ namespace Cash8Avalon
             }
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                 }
@@ -1849,7 +1849,7 @@ namespace Cash8Avalon
             }
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                 }
@@ -2218,7 +2218,7 @@ namespace Cash8Avalon
                     var actionItems = LoadActionItems(conn, num_doc);
 
                     // Обрабатываем строки копии DataTable
-                    ProcessRows(dtCopy, actionItems, num_doc, comment, marker, show_messages);
+                    await ProcessRows(dtCopy, actionItems, num_doc, comment, marker, show_messages);
 
                     // Если все прошло успешно, заменяем оригинальный DataTable на измененную копию
                     dt = dtCopy;
@@ -2288,7 +2288,7 @@ namespace Cash8Avalon
                 var actionItems = new HashSet<long>(actionPricesByDoc[num_doc].Keys); // Используем конструктор HashSet<T>
 
                 // Обрабатываем строки копии DataTable
-                ProcessRows(dtCopy, actionItems, num_doc, comment, marker, show_messages);
+                await ProcessRows(dtCopy, actionItems, num_doc, comment, marker, show_messages);
 
                 // Если все прошло успешно, заменяем оригинальный DataTable на измененную копию
                 dt = dtCopy;
@@ -2340,7 +2340,7 @@ namespace Cash8Avalon
 
                         if (marker == 1)
                         {
-                            var result = ShowQueryWindowBarcode(2, 1, num_doc, 1, dtCopy);
+                            var result = await ShowQueryWindowBarcode(2, 1, num_doc, 1, dtCopy);
                             //if (result == DialogResult.OK)
                             //{
                             //    // Дополнительная логика, если требуется
@@ -2351,87 +2351,364 @@ namespace Cash8Avalon
             }
         }
         
-        #region Ации 2 типа 
-        /// </summary>
-        /// Здесь акция с предварительно 
-        /// загруженными данными в память
-        /// <param name="num_doc"></param>
-        /// <param name="percent"></param>
-        /// <param name="comment"></param>
-        /////Обработать акцию по 2 типу
-        /////это значит в документе должен быть товар
-        /////по вхождению в акционный список 
-        /////Здесь дается скидка на кратное количество позиций из 1-го списка
-        ///// </summary>
-        ///// <param name="num_doc"></param>
-        ///// <param name="persent"></param>
-        private async Task action_2_dt(int num_doc, decimal percent, string comment,
-                         Dictionary<int, LoadActionDataInMemory.ActionDataContainer> allActionData2)
-        {
-            DataTable dtCopy = null; // Копия DataTable
+        // #region Ации 2 типа 
+        // /// </summary>
+        // /// Здесь акция с предварительно 
+        // /// загруженными данными в память
+        // /// <param name="num_doc"></param>
+        // /// <param name="percent"></param>
+        // /// <param name="comment"></param>
+        // /////Обработать акцию по 2 типу
+        // /////это значит в документе должен быть товар
+        // /////по вхождению в акционный список 
+        // /////Здесь дается скидка на кратное количество позиций из 1-го списка
+        // ///// </summary>
+        // ///// <param name="num_doc"></param>
+        // ///// <param name="persent"></param>
+        // private async Task action_2_dt(int num_doc, decimal percent, string comment,
+        //                  Dictionary<int, LoadActionDataInMemory.ActionDataContainer> allActionData2)
+        // {
+        //     DataTable dtCopy = null; // Копия DataTable
+        //
+        //     try
+        //     {
+        //         // Создаем копию DataTable перед началом обработки
+        //         dtCopy = dt.Copy();
+        //
+        //         if (!allActionData2.ContainsKey(num_doc))
+        //         {
+        //             await MessageBoxHelper.Show($"Данные для документа {num_doc} не найдены.", "Обработка акций 2 типа");
+        //             MainStaticClass.WriteRecordErrorLog($"Данные для документа {num_doc} не найдены.", "action_2_dt скидка", Convert.ToInt16(num_doc), MainStaticClass.CashDeskNumber, "Обработка акций 2 типа с предварительно загруженным словарем");
+        //             return;
+        //         }
+        //
+        //         var container = allActionData2[num_doc];
+        //
+        //         // Создаем копии словарей для работы с текущим документом
+        //         var listItems = new Dictionary<int, List<long>>(container.ListItems);
+        //         var listQuantities = new Dictionary<int, int>(container.ListQuantities);
+        //
+        //         // Обрабатываем данные
+        //         await ProcessActionData(dtCopy, num_doc, percent, comment, listItems, listQuantities);
+        //
+        //         // Если все прошло успешно, заменяем оригинальный DataTable на измененную копию
+        //         dt = dtCopy;
+        //     }
+        //     catch (Exception ex)
+        //     {
+        //         await MessageBoxHelper.Show(ex.Message, "Ошибка при обработке 2 типа акций", MessageBoxButton.OK, MessageBoxType.Error, cc);
+        //         MainStaticClass.WriteRecordErrorLog(ex, Convert.ToInt16(num_doc), MainStaticClass.CashDeskNumber, "Обработка акций 2 типа с предварительно загруженным словарем");
+        //     }
+        // }
+        //
+        //
+        // /// </summary>
+        // /// Здесь акция данные читаются с диска                
+        // /////Обработать акцию по 2 типу
+        // /////это значит в документе должен быть товар
+        // /////по вхождению в акционный список 
+        // /////Здесь дается скидка на кратное количество позиций из 1-го списка
+        // ///// </summary>
+        // ///// <param name="num_doc"></param>
+        // ///// <param name="persent"></param>
+        // private async Task action_2_dt(int num_doc, decimal percent, string comment)
+        // {
+        //     DataTable dtCopy = null; // Копия DataTable
+        //
+        //     try
+        //     {
+        //         // Создаем копию DataTable перед началом обработки
+        //         dtCopy = dt.Copy();
+        //
+        //         Dictionary<int, List<long>> listItems = new Dictionary<int, List<long>>();
+        //         Dictionary<int, int> listQuantities = new Dictionary<int, int>();
+        //
+        //         using (var conn = MainStaticClass.NpgsqlConn())
+        //         {
+        //             conn.Open();
+        //
+        //             // Загружаем данные из action_table
+        //             string query = @"
+        //         SELECT num_list, code_tovar 
+        //         FROM action_table 
+        //         WHERE num_doc = @num_doc 
+        //         ORDER BY num_list, code_tovar";
+        //
+        //             using (var command = new NpgsqlCommand(query, conn))
+        //             {
+        //                 command.Parameters.AddWithValue("@num_doc", num_doc);
+        //                 using (var reader = command.ExecuteReader())
+        //                 {
+        //                     while (reader.Read())
+        //                     {
+        //                         int num_list = reader.GetInt32(0);
+        //                         long code_tovar = reader.GetInt64(1);
+        //
+        //                         if (!listItems.ContainsKey(num_list))
+        //                         {
+        //                             listItems[num_list] = new List<long>();
+        //                         }
+        //                         listItems[num_list].Add(code_tovar);
+        //
+        //                         if (!listQuantities.ContainsKey(num_list))
+        //                         {
+        //                             listQuantities[num_list] = 0;
+        //                         }
+        //                     }
+        //                 }
+        //             }
+        //         }
+        //
+        //         // Обрабатываем данные
+        //         await ProcessActionData(dtCopy, num_doc, percent, comment, listItems, listQuantities);
+        //
+        //         // Если все прошло успешно, заменяем оригинальный DataTable на измененную копию
+        //         dt = dtCopy;
+        //     }
+        //     catch (NpgsqlException ex)
+        //     {
+        //         await MessageBoxHelper.Show(ex.Message, "Ошибка при обработке 2 типа акций", MessageBoxButton.OK, MessageBoxType.Error, cc);
+        //         MainStaticClass.WriteRecordErrorLog(ex, Convert.ToInt16(num_doc), MainStaticClass.CashDeskNumber, "Обработка акций 2 типа чтение с диска ");
+        //     }
+        //     catch (Exception ex)
+        //     {
+        //         await MessageBoxHelper.Show(ex.Message, "Ошибка при обработке 2 типа акций", MessageBoxButton.OK, MessageBoxType.Error, cc);
+        //         MainStaticClass.WriteRecordErrorLog(ex, Convert.ToInt16(num_doc), MainStaticClass.CashDeskNumber, "Обработка акций 2 типа чтение с диска");
+        //     }
+        // }
+        //
+        // private async Task ProcessActionData(DataTable dtCopy, int num_doc, decimal percent, string comment,
+        //     Dictionary<int, List<long>> listItems,
+        //     Dictionary<int, int> listQuantities)
+        // {
+        //     if (!listItems.ContainsKey(1) || !listItems.ContainsKey(2))
+        //     {
+        //         await MessageBoxHelper.Show("Отсутствует первый или второй список товаров.\r\nНомер акции " + num_doc,
+        //             "Обработка акций 2 типа");
+        //         return;
+        //     }
+        //
+        //     // Словари для отслеживания доступного количества по товарам
+        //     var availableList1 = new Dictionary<long, int>(); // code_tovar -> количество из списка 1
+        //     var availableList2 = new Dictionary<long, int>(); // code_tovar -> количество из списка 2
+        //
+        //     // 1️⃣ Сначала собираем, какие товары из каких списков есть в чеке
+        //     foreach (DataRow row in dtCopy.Rows)
+        //     {
+        //         if (Convert.ToInt32(row["action2"]) > 0) continue; // уже обработано
+        //         // if (!IsPriceValidForAction(row))
+        //         // {
+        //         //     continue;
+        //         // }
+        //         if (!IsPriceValidForAction(row, percent)) continue;
+        //
+        //
+        //         long code = Convert.ToInt64(row["tovar_code"]);
+        //         int qty = Convert.ToInt32(row["quantity"]);
+        //
+        //         if (listItems[1].Contains(code))
+        //             availableList1[code] = availableList1.GetValueOrDefault(code, 0) + qty;
+        //
+        //         if (listItems[2].Contains(code))
+        //             availableList2[code] = availableList2.GetValueOrDefault(code, 0) + qty;
+        //     }
+        //
+        //     // 2️⃣ Считаем максимальное количество полных "комплектов"
+        //     // Вариант А: любой из списка 1 + любой из списка 2 = комплект
+        //     int totalList1 = availableList1.Values.Sum();
+        //     int totalList2 = availableList2.Values.Sum();
+        //     int kitsCount = Math.Min(totalList1, totalList2); // количество полных пар
+        //
+        //     if (kitsCount == 0) return;
+        //
+        //     // 3️⃣ Применяем скидку к товарам из списка №1, пока не исчерпаем лимит комплектов
+        //     int appliedDiscounts = 0;
+        //
+        //     foreach (DataRow row in dtCopy.Rows)
+        //     {
+        //         if (Convert.ToInt32(row["action2"]) > 0) continue;
+        //         //if (!IsPriceValidForAction(row)) continue;
+        //         if (!IsPriceValidForAction(row, percent)) continue;
+        //
+        //         long code = Convert.ToInt64(row["tovar_code"]);
+        //         int qty = Convert.ToInt32(row["quantity"]);
+        //
+        //         // Товар из первого списка и ещё есть лимит комплектов
+        //         if (availableList1.ContainsKey(code) && appliedDiscounts < kitsCount)
+        //         {
+        //             int canDiscount = Math.Min(qty, kitsCount - appliedDiscounts);
+        //
+        //             if (canDiscount > 0)
+        //             {
+        //                 if (qty <= canDiscount)
+        //                 {
+        //                     ApplyDiscountToRow(row, percent, num_doc);
+        //                     appliedDiscounts += qty;
+        //                 }
+        //                 else
+        //                 {
+        //                     // Разделяем строку: часть со скидкой, часть без
+        //                     var discountedRow = CreateNewRow(dtCopy, row, canDiscount, percent, num_doc);
+        //                     dtCopy.Rows.Add(discountedRow);
+        //
+        //                     row["quantity"] = qty - canDiscount;
+        //                     row["sum_at_discount"] = Math.Round(
+        //                         Convert.ToDouble(row["quantity"]) * Convert.ToDouble(row["price_at_discount"]),
+        //                         2, MidpointRounding.AwayFromZero);
+        //
+        //                     appliedDiscounts += canDiscount;
+        //                 }
+        //             }
+        //         }
+        //
+        //         if (appliedDiscounts >= kitsCount) break;
+        //     }
+        //
+        //     if (appliedDiscounts > 0)
+        //     {
+        //         marked_action_tovar_dt(dtCopy, num_doc, comment);
+        //     }
+        // }
+        //
+        // //private void ApplyDiscountsToEligibleItems(DataTable dtCopy, int num_doc, decimal percent, int min_quantity, Dictionary<long, int> firstListItems)
+        // //{
+        // //    DataRow newRow = null;
+        //
+        // //    foreach (DataRow row in dtCopy.Rows)
+        // //    {
+        // //        if (Convert.ToInt32(row["action2"]) > 0)
+        // //        {
+        // //            continue;
+        // //        }
+        // //        if (Convert.ToInt32(row["sum_at_discount"]) < 1)
+        // //        {
+        // //            continue;
+        // //        }
+        //
+        // //        long tovar_code = Convert.ToInt64(row["tovar_code"]);
+        // //        int quantity_of_pieces = Convert.ToInt32(row["quantity"]);
+        //
+        // //        if (firstListItems.ContainsKey(tovar_code) && firstListItems[tovar_code] >= min_quantity)
+        // //        {
+        // //            int discountedQuantity = Math.Min(quantity_of_pieces, min_quantity);
+        //
+        // //            if (discountedQuantity > 0)
+        // //            {
+        // //                if (quantity_of_pieces <= discountedQuantity)
+        // //                {
+        // //                    ApplyDiscountToRow(row, percent, num_doc);
+        // //                }
+        // //                else
+        // //                {
+        // //                    newRow = CreateNewRow(dtCopy, row, discountedQuantity, percent, num_doc);
+        // //                    row["quantity"] = Convert.ToInt32(row["quantity"]) - discountedQuantity;
+        // //                    row["sum_at_discount"] = Math.Round(Convert.ToDouble(row["quantity"]) * Convert.ToDouble(row["price_at_discount"]), 2, MidpointRounding.AwayFromZero);
+        // //                }
+        //
+        // //                firstListItems[tovar_code] -= discountedQuantity;
+        //
+        // //                if (firstListItems[tovar_code] <= 0)
+        // //                {
+        // //                    firstListItems.Remove(tovar_code);
+        // //                }
+        // //            }
+        // //        }
+        // //    }
+        //
+        // //    if (newRow != null)
+        // //    {
+        // //        dtCopy.Rows.Add(newRow);
+        // //    }
+        // //}
+        //
+        // private void ApplyDiscountToRow(DataRow row, decimal percent, int num_doc)
+        // {
+        //     double price = Convert.ToDouble(row["price"]);
+        //     double discountPrice = Math.Round(price - price * (double)percent / 100, 2, MidpointRounding.AwayFromZero);
+        //
+        //     row["price_at_discount"] = discountPrice;
+        //     row["sum_full"] = Math.Round(Convert.ToDouble(row["quantity"]) * price, 2, MidpointRounding.AwayFromZero);
+        //     row["sum_at_discount"] = Convert.ToDouble(row["quantity"]) * discountPrice;
+        //     row["action"] = num_doc.ToString();
+        //     row["action2"] = num_doc.ToString();
+        // }
+        //
+        // private DataRow CreateNewRow(DataTable dtCopy, DataRow originalRow, int quantity, decimal percent, int num_doc)
+        // {
+        //     DataRow newRow = dtCopy.NewRow();
+        //     newRow.ItemArray = originalRow.ItemArray;
+        //     newRow["quantity"] = quantity;
+        //     ApplyDiscountToRow(newRow, percent, num_doc);
+        //     return newRow;
+        // }
+        //
+        // #endregion
+        
+        
+        #region Акции 2 типа (скидка)
 
+        /// <summary>
+        /// Акция 2 типа (скидка) — вариант с предварительно загруженными данными в память.
+        /// Скидка даётся на позиции списка 1 при наличии равного количества
+        /// позиций списка 2 (комплекты «1 из списка 1 + 1 из списка 2»).
+        /// </summary>
+        private async Task action_2_dt(int num_doc, decimal percent, string comment,
+            Dictionary<int, LoadActionDataInMemory.ActionDataContainer> allActionData2)
+        {
             try
             {
-                // Создаем копию DataTable перед началом обработки
-                dtCopy = dt.Copy();
-
-                if (!allActionData2.ContainsKey(num_doc))
+                if (!allActionData2.TryGetValue(num_doc, out LoadActionDataInMemory.ActionDataContainer container))
                 {
-                    await MessageBoxHelper.Show($"Данные для документа {num_doc} не найдены.", "Обработка акций 2 типа");
-                    MainStaticClass.WriteRecordErrorLog($"Данные для документа {num_doc} не найдены.", "action_2_dt скидка", Convert.ToInt16(num_doc), MainStaticClass.CashDeskNumber, "Обработка акций 2 типа с предварительно загруженным словарем");
+                    await MessageBoxHelper.Show($"Данные для документа {num_doc} не найдены.",
+                        "Обработка акций 2 типа");
+                    MainStaticClass.WriteRecordErrorLog(
+                        $"Данные для документа {num_doc} не найдены.", "action_2_dt скидка",
+                        Convert.ToInt16(num_doc), MainStaticClass.CashDeskNumber,
+                        "Обработка акций 2 типа с предварительно загруженным словарём");
                     return;
                 }
 
-                var container = allActionData2[num_doc];
+                // Рабочие КОПИИ состава акции: кэш в памяти не должен меняться
+                // между пересчётами чека (предрасчёт вызывается на каждом сканировании)
+                var listItems = new Dictionary<int, List<long>>();
+                foreach (KeyValuePair<int, List<long>> kv in container.ListItems)
+                {
+                    listItems[kv.Key] = new List<long>(kv.Value);
+                }
 
-                // Создаем копии словарей для работы с текущим документом
-                var listItems = new Dictionary<int, List<long>>(container.ListItems);
-                var listQuantities = new Dictionary<int, int>(container.ListQuantities);
+                DataTable dtCopy = dt.Copy();
 
-                // Обрабатываем данные
-                ProcessActionData(dtCopy, num_doc, percent, comment, listItems, listQuantities);
+                await ProcessActionData(dtCopy, num_doc, percent, comment, listItems);
 
-                // Если все прошло успешно, заменяем оригинальный DataTable на измененную копию
+                // Оригинал подменяем только после успешной обработки копии
                 dt = dtCopy;
             }
             catch (Exception ex)
             {
-                await MessageBoxHelper.Show(ex.Message, "Ошибка при обработке 2 типа акций", MessageBoxButton.OK, MessageBoxType.Error, cc);
-                MainStaticClass.WriteRecordErrorLog(ex, Convert.ToInt16(num_doc), MainStaticClass.CashDeskNumber, "Обработка акций 2 типа с предварительно загруженным словарем");
+                await MessageBoxHelper.Show(ex.Message, "Ошибка при обработке 2 типа акций",
+                    MessageBoxButton.OK, MessageBoxType.Error, cc);
+                MainStaticClass.WriteRecordErrorLog(ex, Convert.ToInt16(num_doc), MainStaticClass.CashDeskNumber,
+                    "Обработка акций 2 типа с предварительно загруженным словарём");
             }
         }
 
-
+        /// <summary>
+        /// Акция 2 типа (скидка) — вариант с чтением данных с диска.
         /// </summary>
-        /// Здесь акция данные читаются с диска                
-        /////Обработать акцию по 2 типу
-        /////это значит в документе должен быть товар
-        /////по вхождению в акционный список 
-        /////Здесь дается скидка на кратное количество позиций из 1-го списка
-        ///// </summary>
-        ///// <param name="num_doc"></param>
-        ///// <param name="persent"></param>
         private async Task action_2_dt(int num_doc, decimal percent, string comment)
         {
-            DataTable dtCopy = null; // Копия DataTable
-
             try
             {
-                // Создаем копию DataTable перед началом обработки
-                dtCopy = dt.Copy();
-
-                Dictionary<int, List<long>> listItems = new Dictionary<int, List<long>>();
-                Dictionary<int, int> listQuantities = new Dictionary<int, int>();
+                var listItems = new Dictionary<int, List<long>>();
 
                 using (var conn = MainStaticClass.NpgsqlConn())
                 {
                     conn.Open();
 
-                    // Загружаем данные из action_table
                     string query = @"
-                SELECT num_list, code_tovar 
-                FROM action_table 
-                WHERE num_doc = @num_doc 
+                SELECT num_list, code_tovar
+                FROM action_table
+                WHERE num_doc = @num_doc
                 ORDER BY num_list, code_tovar";
 
                     using (var command = new NpgsqlCommand(query, conn))
@@ -2441,127 +2718,161 @@ namespace Cash8Avalon
                         {
                             while (reader.Read())
                             {
-                                int num_list = reader.GetInt32(0);
-                                long code_tovar = reader.GetInt64(1);
+                                int numList = reader.GetInt32(0);
+                                long codeTovar = reader.GetInt64(1);
 
-                                if (!listItems.ContainsKey(num_list))
+                                if (!listItems.TryGetValue(numList, out List<long> list))
                                 {
-                                    listItems[num_list] = new List<long>();
+                                    list = new List<long>();
+                                    listItems[numList] = list;
                                 }
-                                listItems[num_list].Add(code_tovar);
 
-                                if (!listQuantities.ContainsKey(num_list))
-                                {
-                                    listQuantities[num_list] = 0;
-                                }
+                                list.Add(codeTovar);
                             }
                         }
                     }
                 }
 
-                // Обрабатываем данные
-                ProcessActionData(dtCopy, num_doc, percent, comment, listItems, listQuantities);
+                DataTable dtCopy = dt.Copy();
 
-                // Если все прошло успешно, заменяем оригинальный DataTable на измененную копию
+                await ProcessActionData(dtCopy, num_doc, percent, comment, listItems);
+
                 dt = dtCopy;
             }
             catch (NpgsqlException ex)
             {
-                await MessageBoxHelper.Show(ex.Message, "Ошибка при обработке 2 типа акций", MessageBoxButton.OK, MessageBoxType.Error, cc);
-                MainStaticClass.WriteRecordErrorLog(ex, Convert.ToInt16(num_doc), MainStaticClass.CashDeskNumber, "Обработка акций 2 типа чтение с диска ");
+                await MessageBoxHelper.Show(ex.Message, "Ошибка при обработке 2 типа акций",
+                    MessageBoxButton.OK, MessageBoxType.Error, cc);
+                MainStaticClass.WriteRecordErrorLog(ex, Convert.ToInt16(num_doc), MainStaticClass.CashDeskNumber,
+                    "Обработка акций 2 типа, чтение с диска");
             }
             catch (Exception ex)
             {
-                await MessageBoxHelper.Show(ex.Message, "Ошибка при обработке 2 типа акций", MessageBoxButton.OK, MessageBoxType.Error, cc);
-                MainStaticClass.WriteRecordErrorLog(ex, Convert.ToInt16(num_doc), MainStaticClass.CashDeskNumber, "Обработка акций 2 типа чтение с диска");
+                await MessageBoxHelper.Show(ex.Message, "Ошибка при обработке 2 типа акций",
+                    MessageBoxButton.OK, MessageBoxType.Error, cc);
+                MainStaticClass.WriteRecordErrorLog(ex, Convert.ToInt16(num_doc), MainStaticClass.CashDeskNumber,
+                    "Обработка акций 2 типа, чтение с диска");
             }
         }
 
+        /// <summary>
+        /// Ядро акции 2 типа (скидка).
+        /// Скидка percent даётся ТОЛЬКО позициям списка 1, позиции списка 2
+        /// служат «оплатой» комплекта и их цена не меняется.
+        /// </summary>
         private async Task ProcessActionData(DataTable dtCopy, int num_doc, decimal percent, string comment,
-            Dictionary<int, List<long>> listItems,
-            Dictionary<int, int> listQuantities)
+            Dictionary<int, List<long>> listItems)
         {
-            if (!listItems.ContainsKey(1) || !listItems.ContainsKey(2))
+            if (!listItems.TryGetValue(1, out List<long> list1) || !listItems.TryGetValue(2, out List<long> list2))
             {
                 await MessageBoxHelper.Show("Отсутствует первый или второй список товаров.\r\nНомер акции " + num_doc,
                     "Обработка акций 2 типа");
                 return;
             }
 
-            // Словари для отслеживания доступного количества по товарам
-            var availableList1 = new Dictionary<long, int>(); // code_tovar -> количество из списка 1
-            var availableList2 = new Dictionary<long, int>(); // code_tovar -> количество из списка 2
+            // HashSet вместо List.Contains: O(1) на проверку вместо O(n)
+            var setList1 = new HashSet<long>(list1);
+            var setList2 = new HashSet<long>(list2);
 
-            // 1️⃣ Сначала собираем, какие товары из каких списков есть в чеке
-            foreach (DataRow row in dtCopy.Rows)
-            {
-                if (Convert.ToInt32(row["action2"]) > 0) continue; // уже обработано
-                // if (!IsPriceValidForAction(row))
-                // {
-                //     continue;
-                // }
-                if (!IsPriceValidForAction(row, percent)) continue;
-
-
-                long code = Convert.ToInt64(row["tovar_code"]);
-                int qty = Convert.ToInt32(row["quantity"]);
-
-                if (listItems[1].Contains(code))
-                    availableList1[code] = availableList1.GetValueOrDefault(code, 0) + qty;
-
-                if (listItems[2].Contains(code))
-                    availableList2[code] = availableList2.GetValueOrDefault(code, 0) + qty;
-            }
-
-            // 2️⃣ Считаем максимальное количество полных "комплектов"
-            // Вариант А: любой из списка 1 + любой из списка 2 = комплект
-            int totalList1 = availableList1.Values.Sum();
-            int totalList2 = availableList2.Values.Sum();
-            int kitsCount = Math.Min(totalList1, totalList2); // количество полных пар
-
-            if (kitsCount == 0) return;
-
-            // 3️⃣ Применяем скидку к товарам из списка №1, пока не исчерпаем лимит комплектов
-            int appliedDiscounts = 0;
+            // ── Этап 1. Собираем товары чека по спискам ─────────────────────────────
+            // availableList1 — только позиции, КОТОРЫМ МОЖНО ДАТЬ СКИДКУ:
+            // вхождение в список 1 + ценовой фильтр (цена после скидки не занулится).
+            // availableList2 — ВСЕ позиции списка 2 БЕЗ ценового фильтра:
+            // на них скидка не даётся, их цена не может занулиться,
+            // и именно от их количества зависит число комплектов.
+            var availableList1 = new Dictionary<long, int>();
+            var availableList2 = new Dictionary<long, int>();
 
             foreach (DataRow row in dtCopy.Rows)
             {
-                if (Convert.ToInt32(row["action2"]) > 0) continue;
-                //if (!IsPriceValidForAction(row)) continue;
-                if (!IsPriceValidForAction(row, percent)) continue;
+                if (Convert.ToInt32(row["action2"]) > 0) continue; // уже участвовало в акции 2
 
                 long code = Convert.ToInt64(row["tovar_code"]);
-                int qty = Convert.ToInt32(row["quantity"]);
+                int qty = (int)Math.Floor(Convert.ToDecimal(row["quantity"])); // штучное количество
+                if (qty < 1) continue; // весовые позиции в акции не участвуют
 
-                // Товар из первого списка и ещё есть лимит комплектов
-                if (availableList1.ContainsKey(code) && appliedDiscounts < kitsCount)
+                bool inList1 = setList1.Contains(code);
+                bool inList2 = setList2.Contains(code);
+                if (!inList1 && !inList2) continue;
+
+                if (inList1)
                 {
-                    int canDiscount = Math.Min(qty, kitsCount - appliedDiscounts);
-
-                    if (canDiscount > 0)
+                    // Ценовой фильтр — ТОЛЬКО для списка 1: именно его цена уменьшается на percent.
+                    // Дешёвая позиция списка 1 не порождает «виртуальный» комплект,
+                    // но дешёвая позиция списка 2 комплект НЕ ЛОМАЕТ.
+                    if (IsPriceValidForAction(row, percent))
                     {
-                        if (qty <= canDiscount)
-                        {
-                            ApplyDiscountToRow(row, percent, num_doc);
-                            appliedDiscounts += qty;
-                        }
-                        else
-                        {
-                            // Разделяем строку: часть со скидкой, часть без
-                            var discountedRow = CreateNewRow(dtCopy, row, canDiscount, percent, num_doc);
-                            dtCopy.Rows.Add(discountedRow);
-
-                            row["quantity"] = qty - canDiscount;
-                            row["sum_at_discount"] = Math.Round(
-                                Convert.ToDouble(row["quantity"]) * Convert.ToDouble(row["price_at_discount"]),
-                                2, MidpointRounding.AwayFromZero);
-
-                            appliedDiscounts += canDiscount;
-                        }
+                        availableList1[code] = availableList1.GetValueOrDefault(code, 0) + qty;
                     }
                 }
 
+                if (inList2)
+                {
+                    availableList2[code] = availableList2.GetValueOrDefault(code, 0) + qty;
+                }
+            }
+
+            // ── Этап 2. Число полных комплектов ─────────────────────────────────────
+            int totalList1 = availableList1.Values.Sum();
+            int totalList2 = availableList2.Values.Sum();
+            int kitsCount = Math.Min(totalList1, totalList2);
+
+            if (kitsCount == 0) return;
+
+            // ── Этап 3. Выдаём скидку позициям списка 1, пока не исчерпан лимит ────
+            int appliedDiscounts = 0;
+            // Новые строки добавляем ПОСЛЕ обхода: изменение Rows во время foreach недопустимо
+            var rowsToAdd = new List<DataRow>();
+
+            foreach (DataRow row in dtCopy.Rows)
+            {
                 if (appliedDiscounts >= kitsCount) break;
+                if (Convert.ToInt32(row["action2"]) > 0) continue;
+
+                long code = Convert.ToInt64(row["tovar_code"]);
+                int qty = (int)Math.Floor(Convert.ToDecimal(row["quantity"]));
+                if (qty < 1) continue;
+
+                if (!setList1.Contains(code)) continue;
+
+                // Повторная проверка цены НЕ дублирование: availableList1 агрегирован
+                // ПО КОДУ, а один код может лежать в нескольких строках с разной ценой.
+                // Дешёвая строка того же кода скидку получить не должна.
+                if (!IsPriceValidForAction(row, percent)) continue;
+
+                int canDiscount = Math.Min(qty, kitsCount - appliedDiscounts);
+                if (canDiscount <= 0) continue;
+
+                if (qty <= canDiscount)
+                {
+                    // вся строка уходит под скидку
+                    ApplyDiscountToRow(row, percent, num_doc);
+                    appliedDiscounts += qty;
+                }
+                else
+                {
+                    // разбиваем: canDiscount штук со скидкой, остаток — без
+                    DataRow discountedRow = CreateNewRow(dtCopy, row, canDiscount, percent, num_doc);
+                    rowsToAdd.Add(discountedRow);
+
+                    int remainingQty = qty - canDiscount;
+                    double price = Convert.ToDouble(row["price"]);
+                    double priceAtDiscount = Convert.ToDouble(row["price_at_discount"]);
+
+                    row["quantity"] = remainingQty;
+                    // ИСПРАВЛЕНО: раньше sum_full остатка не пересчитывался и оставался
+                    // от исходного количества — итог документа расходился с чеком
+                    row["sum_full"] = Math.Round(remainingQty * price, 2, MidpointRounding.AwayFromZero);
+                    row["sum_at_discount"] =
+                        Math.Round(remainingQty * priceAtDiscount, 2, MidpointRounding.AwayFromZero);
+
+                    appliedDiscounts += canDiscount;
+                }
+            }
+
+            foreach (DataRow newRow in rowsToAdd)
+            {
+                dtCopy.Rows.Add(newRow);
             }
 
             if (appliedDiscounts > 0)
@@ -2570,57 +2881,6 @@ namespace Cash8Avalon
             }
         }
 
-        //private void ApplyDiscountsToEligibleItems(DataTable dtCopy, int num_doc, decimal percent, int min_quantity, Dictionary<long, int> firstListItems)
-        //{
-        //    DataRow newRow = null;
-
-        //    foreach (DataRow row in dtCopy.Rows)
-        //    {
-        //        if (Convert.ToInt32(row["action2"]) > 0)
-        //        {
-        //            continue;
-        //        }
-        //        if (Convert.ToInt32(row["sum_at_discount"]) < 1)
-        //        {
-        //            continue;
-        //        }
-
-        //        long tovar_code = Convert.ToInt64(row["tovar_code"]);
-        //        int quantity_of_pieces = Convert.ToInt32(row["quantity"]);
-
-        //        if (firstListItems.ContainsKey(tovar_code) && firstListItems[tovar_code] >= min_quantity)
-        //        {
-        //            int discountedQuantity = Math.Min(quantity_of_pieces, min_quantity);
-
-        //            if (discountedQuantity > 0)
-        //            {
-        //                if (quantity_of_pieces <= discountedQuantity)
-        //                {
-        //                    ApplyDiscountToRow(row, percent, num_doc);
-        //                }
-        //                else
-        //                {
-        //                    newRow = CreateNewRow(dtCopy, row, discountedQuantity, percent, num_doc);
-        //                    row["quantity"] = Convert.ToInt32(row["quantity"]) - discountedQuantity;
-        //                    row["sum_at_discount"] = Math.Round(Convert.ToDouble(row["quantity"]) * Convert.ToDouble(row["price_at_discount"]), 2, MidpointRounding.AwayFromZero);
-        //                }
-
-        //                firstListItems[tovar_code] -= discountedQuantity;
-
-        //                if (firstListItems[tovar_code] <= 0)
-        //                {
-        //                    firstListItems.Remove(tovar_code);
-        //                }
-        //            }
-        //        }
-        //    }
-
-        //    if (newRow != null)
-        //    {
-        //        dtCopy.Rows.Add(newRow);
-        //    }
-        //}
-
         private void ApplyDiscountToRow(DataRow row, decimal percent, int num_doc)
         {
             double price = Convert.ToDouble(row["price"]);
@@ -2628,7 +2888,9 @@ namespace Cash8Avalon
 
             row["price_at_discount"] = discountPrice;
             row["sum_full"] = Math.Round(Convert.ToDouble(row["quantity"]) * price, 2, MidpointRounding.AwayFromZero);
-            row["sum_at_discount"] = Convert.ToDouble(row["quantity"]) * discountPrice;
+            // ИСПРАВЛЕНО: добавлено округление — раньше была единственная сумма без Math.Round
+            row["sum_at_discount"] =
+                Math.Round(Convert.ToDouble(row["quantity"]) * discountPrice, 2, MidpointRounding.AwayFromZero);
             row["action"] = num_doc.ToString();
             row["action2"] = num_doc.ToString();
         }
@@ -2719,7 +2981,7 @@ namespace Cash8Avalon
             var listQuantities = new Dictionary<int, int>(container.ListQuantities);
 
             // Обрабатываем данные для подарков
-            ProcessGifts(num_doc, comment, listItems, listQuantities, show_messages);
+            await ProcessGifts(num_doc, comment, listItems, listQuantities, show_messages);
         }
 
 
@@ -2773,7 +3035,7 @@ namespace Cash8Avalon
                 }
 
                 // Обрабатываем данные для подарков
-                ProcessGifts(num_doc, comment, listItems, listQuantities, show_messages);
+                await ProcessGifts(num_doc, comment, listItems, listQuantities, show_messages);
             }
             catch (NpgsqlException ex)
             {
@@ -2788,110 +3050,258 @@ namespace Cash8Avalon
         }
 
 
-        /** Обработать акцию по 2 типу
-      * это значит в документе должен быть товар 
-      * по вхождению в акционный список       
-      * Здесь выдается сообщение о подарке*/
+        /// <summary>
+        /// Акция 2 типа (persent = 0): комплект с подарком.
+        /// Модель:
+        /// - кассир пробивает в чек и условные товары (списки 2..N), и подарочный товар
+        ///   (список 1) обычным сканированием — дополнительно ничего не вводится;
+        /// - число комплектов = min количеств по условным спискам; товары списка 1
+        ///   комплекты не создают;
+        /// - подарочный товар из чека продаётся по gift_price в количестве до giftCount шт,
+        ///   излишек — по полной цене (строка раздваивается);
+        /// - подарочного товара в чеке нет — подарка нет;
+        /// - повторный пересчёт сбрасывает разметку этой акции и считает заново.
+        /// </summary>
         private async Task ProcessGifts(int num_doc, string comment,
-                          Dictionary<int, List<long>> listItems,
-                          Dictionary<int, int> listQuantities, bool show_messages)
+            Dictionary<int, List<long>> listItems,
+            Dictionary<int, int> listQuantities, bool show_messages)
         {
-            // Создаем копию DataTable для работы
             DataTable dtCopy = dt.Copy();
 
             if (!listItems.ContainsKey(1))
             {
-                await MessageBoxHelper.Show("Первый список товаров отсутствует.", "Обработка акций 2 типа");
-                MainStaticClass.WriteRecordErrorLog("Первый список товаров отсутствует.", @"ProcessGifts(int num_doc, string comment,
-              Dictionary<int, List<long>> listItems,
-              Dictionary<int, int> listQuantities, bool show_messages)", num_doc, MainStaticClass.CashDeskNumber, "Акции 2 типа выдается сообщение о подарке");
+                if (show_messages)
+                {
+                    await MessageBoxHelper.Show("Первый список товаров (подарочный) отсутствует.",
+                        "Обработка акций 2 типа");
+                }
+
+                MainStaticClass.WriteRecordErrorLog("Первый список товаров (подарочный) отсутствует.", "ProcessGifts",
+                    num_doc, MainStaticClass.CashDeskNumber, "Акции 2 типа: подарки");
                 return;
             }
 
-            // Очищаем значения listQuantities перед подсчетом
-            foreach (var key in listQuantities.Keys.ToList())
-            {
-                listQuantities[key] = 0;
-            }
-
-            Dictionary<long, int> firstListItems = new Dictionary<long, int>();
+            HashSet<long> giftList = new HashSet<long>(listItems[1]);
 
             try
             {
-                // Инициализируем firstListItems
-                foreach (var code_tovar in listItems[1])
-                {
-                    firstListItems[code_tovar] = 0;
-                }
-
-                // Анализируем dtCopy для подсчета количества товаров из каждого списка
+                // ═══ 1. СБРОС разметки этой акции с предыдущего пересчёта ═══
+                // Подарочная строка — это пробитый кассиром товар: возвращаем ему
+                // полную цену и снимаем признаки подарка. Условные строки этой акции
+                // освобождаем — при повторной сработке они переметятся заново.
                 foreach (DataRow row in dtCopy.Rows)
                 {
-                    if (Convert.ToInt32(row["action2"]) > 0)
+                    bool giftOfThisAction = row["gift"] != DBNull.Value && Convert.ToInt32(row["gift"]) == num_doc;
+                    bool markedByThisAction =
+                        row["action2"] != DBNull.Value && Convert.ToInt32(row["action2"]) == num_doc;
+
+                    if (giftOfThisAction)
                     {
-                        continue;
+                        decimal price = Convert.ToDecimal(row["price"]);
+                        decimal qty = Convert.ToDecimal(row["quantity"]);
+                        row["price_at_discount"] = price;
+                        row["sum_full"] = price * qty;
+                        row["sum_at_discount"] = price * qty;
+                        row["gift"] = 0;
+                        row["action"] = 0;
                     }
+
+                    if (giftOfThisAction || markedByThisAction)
+                    {
+                        row["action2"] = 0;
+                    }
+                }
+
+                // ═══ 2. Комплекты: min количеств по УСЛОВНЫМ спискам (2..N) ═══
+                foreach (var key in listQuantities.Keys.ToList())
+                {
+                    listQuantities[key] = 0;
+                }
+
+                foreach (DataRow row in dtCopy.Rows)
+                {
+                    long tovar_code = Convert.ToInt64(row["tovar_code"]);
+                    if (giftList.Contains(tovar_code))
+                    {
+                        continue; // подарочный товар комплект не создаёт
+                    }
+
+                    int action2 = row["action2"] != DBNull.Value ? Convert.ToInt32(row["action2"]) : 0;
+                    if (action2 > 0 && action2 != num_doc)
+                    {
+                        continue; // строка занята другой акцией
+                    }
+
                     if (!IsPriceValidForAction(row))
                     {
                         continue;
                     }
 
-                    long tovar_code = Convert.ToInt64(row["tovar_code"]);
                     int quantity_of_pieces = Convert.ToInt32(row["quantity"]);
 
-                    // Проверяем, к какому списку принадлежит товар
-                    foreach (var num_list in listQuantities.Keys.ToList())
+                    foreach (var num_list in listQuantities.Keys)
                     {
+                        if (num_list == 1) continue;
                         if (listItems.ContainsKey(num_list) && listItems[num_list].Contains(tovar_code))
                         {
                             listQuantities[num_list] += quantity_of_pieces;
                         }
                     }
-
-                    // Обновляем количество товаров из первого списка
-                    if (firstListItems.ContainsKey(tovar_code))
-                    {
-                        firstListItems[tovar_code] += quantity_of_pieces;
-                    }
                 }
 
-                int giftCount = 0;
-                // Находим минимальное количество для применения подарков
-                if (listQuantities.Any())
+                int giftCount = listQuantities
+                    .Where(kv => kv.Key != 1)
+                    .Select(kv => kv.Value)
+                    .DefaultIfEmpty(0)
+                    .Min();
+
+                // ═══ 3. Подарочные строки: товары списка 1, уже пробитые в чек ═══
+                List<DataRow> giftRows = new List<DataRow>();
+                foreach (DataRow row in dtCopy.Rows)
                 {
-                    giftCount = listQuantities.Values.Min();
+                    if (!giftList.Contains(Convert.ToInt64(row["tovar_code"])))
+                    {
+                        continue;
+                    }
+
+                    int gift = row["gift"] != DBNull.Value ? Convert.ToInt32(row["gift"]) : 0;
+                    int action2 = row["action2"] != DBNull.Value ? Convert.ToInt32(row["action2"]) : 0;
+
+                    if (gift > 0 && gift != num_doc)
+                    {
+                        continue; // подарок другой акции
+                    }
+
+                    if (action2 > 0 && action2 != num_doc)
+                    {
+                        continue; // строка занята другой акцией
+                    }
+
+                    giftRows.Add(row);
                 }
 
-                // Выводим сообщение о количестве подарков
+                // ═══ 4. Применение ═══
                 if (giftCount > 0)
                 {
-                    if (show_messages)
-                    {
-                        await MessageBoxHelper.Show($"Сработала акция, НЕОБХОДИМО выдать подарок количестве {giftCount} шт.  {comment}", "Акция 2 типа: Подарки");
-                    }
+                    have_action = true;
                 }
 
-                // Помечаем товары, участвовавшие в акции (работаем с копией)
-                if (LoadActionDataInMemory.AllActionData1 == null || LoadActionDataInMemory.AllActionData1.Count == 0)
+                if (giftCount <= 0)
                 {
-                    marked_action_tovar_dt(dtCopy, num_doc, comment);
+                    // Комплект не собран: подарочная позиция остаётся по полной цене
+                    // (цены уже восстановлены в шаге 1)
+                    if (show_messages && giftRows.Count > 0)
+                    {
+                        await MessageBoxHelper.Show(
+                            "Позиция из подарочного списка остаётся по полной цене: комплект для акции не собран. " +
+                            comment,
+                            "Акция 2 типа: Подарки", MessageBoxButton.OK, MessageBoxType.Warning, cc);
+                    }
+                }
+                else if (giftRows.Count == 0)
+                {
+                    // Комплект собран, но товаров списка 1 в чеке нет — подарка нет.
+                    // Кассира ни о чём не просим (он ничего не сканирует дополнительно).
+                    MainStaticClass.WriteRecordErrorLog(
+                        $"Акция {num_doc}: собрано комплектов {giftCount}, но товаров из списка 1 в чеке нет — подарок не выдан.",
+                        "ProcessGifts", num_doc, MainStaticClass.CashDeskNumber, "Акции 2 типа: подарки");
                 }
                 else
                 {
-                    marked_action_tovar_dt(dtCopy, num_doc, comment, LoadActionDataInMemory.AllActionData1);
+                    // Цена подарка: gift_price из action_header (0 = бесплатно)
+                    decimal giftPrice = 0m;
+                    string priceStr = InventoryManager.GetGiftPrice(num_doc);
+                    if (!decimal.TryParse(priceStr, out giftPrice))
+                    {
+                        decimal.TryParse((priceStr ?? "0").Replace(',', '.'),
+                            System.Globalization.NumberStyles.Any,
+                            System.Globalization.CultureInfo.InvariantCulture, out giftPrice);
+                    }
+
+                    // Дарим не более giftCount шт; излишек — по полной цене
+                    decimal remaining = giftCount;
+                    bool overflowWarned = false;
+
+                    foreach (DataRow giftRow in giftRows)
+                    {
+                        if (remaining <= 0)
+                        {
+                            if (!overflowWarned && show_messages)
+                            {
+                                await MessageBoxHelper.Show(
+                                    $"По акции положено подарков: {giftCount} шт. Остальные позиции из списка 1 — по полной цене.",
+                                    "Акция 2 типа: Подарки", MessageBoxButton.OK, MessageBoxType.Warning, cc);
+                                overflowWarned = true;
+                            }
+
+                            break;
+                        }
+
+                        decimal qty = Convert.ToDecimal(giftRow["quantity"]);
+                        decimal rowPrice = Convert.ToDecimal(giftRow["price"]);
+
+                        if (qty > remaining)
+                        {
+                            // Строка раздваивается: remaining — подарок, остаток — полная цена
+                            DataRow restRow = dtCopy.NewRow();
+                            restRow.ItemArray = giftRow.ItemArray; // копия ДО изменения подарочной строки
+                            restRow["quantity"] = qty - remaining;
+                            restRow["sum_full"] = rowPrice * (qty - remaining);
+                            restRow["sum_at_discount"] = rowPrice * (qty - remaining);
+                            restRow["gift"] = 0;
+                            restRow["action"] = 0;
+                            restRow["action2"] = 0;
+                            dtCopy.Rows.Add(restRow);
+
+                            giftRow["quantity"] = remaining;
+                            qty = remaining;
+                        }
+
+                        // Подарочная часть строки
+                        giftRow["price_at_discount"] = giftPrice;
+                        giftRow["sum_full"] = rowPrice * qty;
+                        giftRow["sum_at_discount"] = giftPrice * qty;
+                        giftRow["action"] = 0; // у строки подарка признак скидочной акции = 0 (по эталону)
+                        giftRow["gift"] = num_doc.ToString();
+                        giftRow["action2"] = num_doc.ToString();
+                        if (dtCopy.Columns.Contains("promo_description"))
+                        {
+                            giftRow["promo_description"] = comment;
+                        }
+
+                        remaining -= qty;
+                    }
+
+                    if (show_messages)
+                    {
+                        await MessageBoxHelper.Show(
+                            $"Сработала акция: подарок выдан (комплектов {giftCount}). {comment}",
+                            "Акция 2 типа: Подарки");
+                    }
+
+                    // Помечаем участвовавшие товары — только при фактическом срабатывании
+                    if (LoadActionDataInMemory.AllActionData1 == null ||
+                        LoadActionDataInMemory.AllActionData1.Count == 0)
+                    {
+                        marked_action_tovar_dt(dtCopy, num_doc, comment);
+                    }
+                    else
+                    {
+                        await marked_action_tovar_dt(dtCopy, num_doc, comment, LoadActionDataInMemory.AllActionData1);
+                    }
                 }
 
-                // Если ошибок не произошло, применяем изменения к оригинальной таблице
+                // Применяем при любом исходе: в шаге 1 могли быть восстановлены цены
                 dt = dtCopy;
             }
             catch (Exception ex)
             {
-                await MessageBoxHelper.Show(ex.Message, "Ошибка при обработке 2 типа акций", MessageBoxButton.OK, MessageBoxType.Error, cc);
-                MainStaticClass.WriteRecordErrorLog("Ошибка при обработке акции.", @"ProcessGifts(int num_doc, string comment,
-              Dictionary<int, List<long>> listItems,
-              Dictionary<int, int> listQuantities, bool show_messages)", num_doc, MainStaticClass.CashDeskNumber, "Акции 2 типа выдается сообщение о подарке");
+                await MessageBoxHelper.Show(ex.Message, "Ошибка при обработке 2 типа акций", MessageBoxButton.OK,
+                    MessageBoxType.Error, cc);
+                MainStaticClass.WriteRecordErrorLog("Ошибка при обработке акции. " + ex.Message, "ProcessGifts",
+                    num_doc, MainStaticClass.CashDeskNumber, "Акции 2 типа: подарки");
             }
-        }     
+        }
 
 
         /// <summary>
@@ -3174,7 +3584,7 @@ namespace Cash8Avalon
                             await MessageBoxHelper.Show(comment, " АКЦИЯ !!!");
                             if (marker == 1)
                             {
-                                var dr = ShowQueryWindowBarcode(2, 1, num_doc, 0, dtCopy);
+                                var dr = await ShowQueryWindowBarcode(2, 1, num_doc, 0, dtCopy);
                                 //var dr = show_query_window_barcode(2, 1, num_doc, 1);
 
                             }
@@ -4109,7 +4519,7 @@ namespace Cash8Avalon
                      */
                     marked_action_tovar_dt(num_doc, comment);
                 }
-                roll_up_dt();
+                await roll_up_dt();
             }
             catch (NpgsqlException ex)
             {
@@ -4460,7 +4870,7 @@ namespace Cash8Avalon
             }
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                     // conn.Dispose();
@@ -4475,7 +4885,7 @@ namespace Cash8Avalon
         * состав может быть разный, контролировать будет кассир)
         * 
         */
-        private void action_6_dt(int num_doc, string comment, decimal sum, Int32 marker)
+        private async Task action_6_dt(int num_doc, string comment, decimal sum, Int32 marker)
         {
             NpgsqlConnection conn = null;
             NpgsqlCommand command = null;
@@ -4515,7 +4925,7 @@ namespace Cash8Avalon
             }
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                 }
@@ -4538,12 +4948,12 @@ namespace Cash8Avalon
                 {
                     for (int i = 0; i < quantity_of_gifts; i++)
                     {
-                        ShowQueryWindowBarcode(2, 1, num_doc, 0);
+                        await ShowQueryWindowBarcode(2, 1, num_doc, 0);
                     }
                 }
                 marked_action_tovar_dt(num_doc, comment);
             }
-            roll_up_dt();
+            await roll_up_dt();
         }
 
         /*новый тип акции (7). для фиксирования выданных подарков по акции (6)
@@ -4799,13 +5209,13 @@ namespace Cash8Avalon
             }
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                     // conn.Dispose();
                 }
             }
-            roll_up_dt();
+            await roll_up_dt();
         }
 
         /// <summary>
@@ -4874,7 +5284,7 @@ namespace Cash8Avalon
                     }
                     marked_action_tovar_dt(num_doc, comment);
                 }
-                roll_up_dt();
+                await roll_up_dt();
             }            
             catch (Exception ex)
             {
@@ -4882,7 +5292,7 @@ namespace Cash8Avalon
             }
             finally
             {
-                if (conn.State == ConnectionState.Open)
+                if (conn?.State == ConnectionState.Open)
                 {
                     conn.Close();
                     // conn.Dispose();
@@ -5156,7 +5566,7 @@ namespace Cash8Avalon
             }
         }
 
-        private async void roll_up_dt()
+        private async Task roll_up_dt()
         {
             //return;
             string query = "";

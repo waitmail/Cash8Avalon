@@ -773,39 +773,47 @@ namespace Cash8Avalon
                     fptr.open();
                 }
 
-                // Логика проверки маркировки для возвратов/коррекций
-                if (check.CheckType.SelectedIndex == 1 || check.CheckType.SelectedIndex == 2 || check.reopened)
+                if (!await MainStaticClass.GetOfflineAsync())
                 {
-                    ProductData productData = new ProductData(0, "", 0, ProductFlags.None);
-
-                    fptr.clearMarkingCodeValidationResult();
-                    check.cdn_markers_result_check.Clear();
-                    foreach (ProductItem productItem in check._productsData)
+                    // Логика проверки маркировки для возвратов/коррекций
+                    if (check.CheckType.SelectedIndex == 1 || check.CheckType.SelectedIndex == 2 || check.reopened)
                     {
-                        if (productItem.Mark.Trim().Length > 14)
-                        {
-                            string marking_code = productItem.Mark.Trim().Replace("vasya2021", "'");
-                            string tovarCode = productItem.Code.ToString().Trim();
-                            productData = await InventoryManager.FindProductAsync(tovarCode, check);
-                            if (productData.IsEmpty())
-                            {
-                                await MessageBoxHelper.Show("Не удалось найти товар по коду " + tovarCode, "Проверка маркировки", MessageBoxButton.OK, MessageBoxType.Error, check);
-                                error = true;
-                                break;
-                            }
+                        ProductData productData = new ProductData(0, "", 0, ProductFlags.None);
 
-                            if (productData.IsCDNCheck())
+                        fptr.clearMarkingCodeValidationResult();
+                        check.cdn_markers_result_check.Clear();
+                        foreach (ProductItem productItem in check._productsData)
+                        {
+                            if (productItem.Mark.Trim().Length > 14)
                             {
-                                if (!await MainStaticClass.cdn_check(productData, marking_code, check))
+                                string marking_code = productItem.Mark.Trim().Replace("vasya2021", "'");
+                                string tovarCode = productItem.Code.ToString().Trim();
+                                productData = await InventoryManager.FindProductAsync(tovarCode, check);
+                                if (productData.IsEmpty())
+                                {
+                                    await MessageBoxHelper.Show("Не удалось найти товар по коду " + tovarCode,
+                                        "Проверка маркировки", MessageBoxButton.OK, MessageBoxType.Error, check);
+                                    error = true;
+                                    break;
+                                }
+
+                                if (productData.IsCDNCheck())
+                                {
+                                    bool cdnOk = MainStaticClass.IncludedPiot
+                                        ? await MainStaticClass.piot_cdn_check(productData, marking_code, check)
+                                        : await MainStaticClass.cdn_check(productData, marking_code, check);
+                                    if (!cdnOk)
+                                    {
+                                        error = true;
+                                    }
+                                }
+
+                                bool result_check_mark = await check_marking_code(marking_code, check.numdoc.ToString(),
+                                    check.cdn_markers_result_check, check.CheckType.SelectedIndex);
+                                if (!result_check_mark)
                                 {
                                     error = true;
                                 }
-                            }
-
-                            bool result_check_mark = await check_marking_code(marking_code, check.numdoc.ToString(), check.cdn_markers_result_check, check.CheckType.SelectedIndex);
-                            if (!result_check_mark)
-                            {
-                                error = true;
                             }
                         }
                     }
@@ -1794,44 +1802,62 @@ namespace Cash8Avalon
                             count_string++;
                         }
                     }
+
                     if (count_string == 0)
                     {
                         check.its_print_p(variant);
                         return true; // Нечего печатать - это успех
                     }
 
-                    if (check.CheckType.SelectedIndex == 1 || check.CheckType.SelectedIndex == 2 || check.reopened)
+                    if (!await MainStaticClass.GetOfflineAsync())
                     {
-                        ProductData productData = new ProductData(0, "", 0, ProductFlags.None);
-
-                        fptr.clearMarkingCodeValidationResult();
-                        check.cdn_markers_result_check.Clear();
-                        foreach (ProductItem productItem in check._productsData)
+                        if (check.CheckType.SelectedIndex == 1 || check.CheckType.SelectedIndex == 2 || check.reopened)
                         {
-                            if (productItem.Mark.Trim().Length > 14)
-                            {
-                                string marking_code = productItem.Mark.Trim().Replace("vasya2021", "'");
-                                string tovarCode = productItem.Code.ToString().Trim();
-                                productData = await InventoryManager.FindProductAsync(tovarCode, check);
-                                if (productData.IsEmpty())
-                                {
-                                    await MessageBoxHelper.Show("Не удалось найти товар по коду " + tovarCode, "Проверка маркировки", MessageBoxButton.OK, MessageBoxType.Error, check);
-                                    error = true;
-                                    break;
-                                }
+                            ProductData productData = new ProductData(0, "", 0, ProductFlags.None);
 
-                                if (productData.IsCDNCheck())
+                            fptr.clearMarkingCodeValidationResult();
+                            check.cdn_markers_result_check.Clear();
+                            foreach (ProductItem productItem in check._productsData)
+                            {
+                                if (productItem.Mark.Trim().Length > 14)
                                 {
-                                    if (!await MainStaticClass.cdn_check(productData, marking_code, check))
+                                    string marking_code = productItem.Mark.Trim().Replace("vasya2021", "'");
+                                    string tovarCode = productItem.Code.ToString().Trim();
+                                    productData = await InventoryManager.FindProductAsync(tovarCode, check);
+                                    if (productData.IsEmpty())
+                                    {
+                                        await MessageBoxHelper.Show("Не удалось найти товар по коду " + tovarCode,
+                                            "Проверка маркировки", MessageBoxButton.OK, MessageBoxType.Error, check);
+                                        error = true;
+                                        break;
+                                    }
+
+                                    // if (productData.IsCDNCheck())
+                                    // {
+                                    //     if (!await MainStaticClass.cdn_check(productData, marking_code, check))
+                                    //     {
+                                    //         error = true;
+                                    //     }
+                                    // }
+
+                                    if (productData.IsCDNCheck())
+                                    {
+                                        bool cdnOk = MainStaticClass.IncludedPiot
+                                            ? await MainStaticClass.piot_cdn_check(productData, marking_code, check)
+                                            : await MainStaticClass.cdn_check(productData, marking_code, check);
+                                        if (!cdnOk)
+                                        {
+                                            error = true;
+                                        }
+                                    }
+
+                                    bool result_check_mark = await check_marking_code(marking_code,
+                                        check.numdoc.ToString(), check.cdn_markers_result_check,
+                                        check.CheckType.SelectedIndex);
+                                    if (!result_check_mark)
                                     {
                                         error = true;
                                     }
-                                }
-
-                                bool result_check_mark = await check_marking_code(marking_code, check.numdoc.ToString(), check.cdn_markers_result_check, check.CheckType.SelectedIndex);
-                                if (!result_check_mark)
-                                {
-                                    error = true;
                                 }
                             }
                         }
