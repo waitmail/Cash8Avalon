@@ -4,6 +4,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         x:Class="Cash8Avalon.InputActionBarcode"
+        xmlns:local="clr-namespace:Cash8Avalon"
         x:Name="InputActionBarcodeWindow"
         Title="Interface_switching"
         Width="500"
@@ -36,6 +37,8 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <!-- Строка 2: список подсказок клиента (call_type=7), скрыт по умолчанию -->
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
             
             <!-- Label authorization -->
@@ -60,6 +63,43 @@
                      VerticalAlignment="Center"
                      HorizontalAlignment="Center"
                      Text="" />
+
+            <!-- Подсказки клиента по мере ввода (только call_type=7).
+                 Список показывается, когда по введённому префиксу остаётся
+                 не больше SuggestLimit совпадений (см. InputActionBarcode.axaml.cs).
+                 Focusable=False — чтобы Enter и стрелки всегда оставались в TextBox. -->
+            <ListBox x:Name="SuggestionList"
+                     Grid.Row="2"
+                     IsVisible="False"
+                     MaxHeight="340"
+                     Width="472"
+                     Margin="0,8,0,0"
+                     FontSize="16"
+                     BorderBrush="LightGray"
+                     BorderThickness="1"
+                     Focusable="False">
+                <ListBox.ItemTemplate>
+                    <!-- x:DataType: подсказка компилятору, что элементы — PhoneSuggestion,
+                         иначе привязки Value/Name не имеют типа и дают предупреждение -->
+                    <DataTemplate x:DataType="local:PhoneSuggestion">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="130"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding Value}"
+                                       FontWeight="Bold"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Grid.Column="1"
+                                       Margin="10,0,0,0"
+                                       Text="{Binding Name}"
+                                       Foreground="DimGray"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
         </Grid>
     </Border>
 </Window>

@@ -602,21 +602,21 @@ namespace Cash8Avalon
             return ParseSoapResponse<byte[]>(response, "GetDataForCasheV8JasonAvalon");
         }
 
-        public async Task<byte[]> GetDataForCasheV8JasonAvalonAsync(string nick_shop, string data, string scheme)
+        public async Task<byte[]> GetDataForCasheV8JsonAvalonAsync(string nick_shop, string data, string scheme)
         {
             string soapEnvelope = $@"<?xml version=""1.0"" encoding=""utf-8""?>
             <soap:Envelope xmlns:xsi=""http://www.w3.org/2001/XMLSchema-instance"" xmlns:xsd=""http://www.w3.org/2001/XMLSchema"" xmlns:soap=""http://schemas.xmlsoap.org/soap/envelope/"">
                 <soap:Body>
-                    <GetDataForCasheV8JasonAvalon xmlns=""http://tempuri.org/"">
+                    <GetDataForCasheV8JsonAvalon xmlns=""http://tempuri.org/"">
                         <nick_shop>{SecurityHelper.EscapeXml(nick_shop)}</nick_shop>
                         <data>{SecurityHelper.EscapeXml(data)}</data>
                         <scheme>{SecurityHelper.EscapeXml(scheme)}</scheme>
-                    </GetDataForCasheV8JasonAvalon>
+                    </GetDataForCasheV8JsonAvalon>
                 </soap:Body>
             </soap:Envelope>";
 
-            string response = await ExecuteSoapRequestAsync(soapEnvelope, "GetDataForCasheV8JasonAvalon");
-            return ParseSoapResponse<byte[]>(response, "GetDataForCasheV8JasonAvalon");
+            string response = await ExecuteSoapRequestAsync(soapEnvelope, "GetDataForCasheV8JsonAvalon");
+            return ParseSoapResponse<byte[]>(response, "GetDataForCasheV8JsonAvalon");
         }
 
         public bool UploadOpeningClosingShops(string nick_shop, string data, string scheme)

@@ -1,0 +1,32 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="480" d:DesignHeight="230"
+        x:Class="Cash8Avalon.RestructureWindow"
+        Title="Реструктуризация базы данных"
+        Width="480" SizeToContent="Height"
+        CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterScreen"
+        Topmost="True"
+        SystemDecorations="None"
+        Background="#FFFFFF">
+    <Border BorderBrush="#D0D7DE" BorderThickness="1" Padding="32,28">
+        <StackPanel Spacing="14">
+            <TextBlock Text="Реструктуризация базы данных"
+                       FontSize="17" FontWeight="Bold" Foreground="#1F2328"
+                       HorizontalAlignment="Center"/>
+            <TextBlock Text="Обновляется структура базы данных. Это может занять одну-две минуты."
+                       FontSize="13" Foreground="#57606A" TextWrapping="Wrap"
+                       TextAlignment="Center"/>
+            <TextBlock x:Name="StatusText"
+                       Text="Подготовка…"
+                       FontSize="13" FontWeight="SemiBold" Foreground="#0969DA"
+                       HorizontalAlignment="Center"/>
+            <ProgressBar IsIndeterminate="True" Height="8" Margin="0,4,0,0"/>
+            <TextBlock Text="Пожалуйста, подождите. После завершения появится сообщение, и программа будет закрыта."
+                       FontSize="12" Foreground="#8B949E" TextWrapping="Wrap"
+                       TextAlignment="Center"/>
+        </StackPanel>
+    </Border>
+</Window>

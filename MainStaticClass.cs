@@ -45,52 +45,7 @@ namespace Cash8Avalon
 
         // Флаг, что время было успешно получено хотя бы раз
         private static bool _hasValidTime = false;
-
-        // Максимальный возраст кэша, который мы считаем приемлемым
-        //private static readonly TimeSpan _maxCacheAge = TimeSpan.FromHours(24);
-
-        //public static DateTime GetServerTime()
-        //{
-        //    lock (_timeLock)
-        //    {
-        //        // Если есть свежий кэш - используем его с коррекцией
-        //        if (_cachedServerTime != DateTime.MinValue &&
-        //            DateTime.Now - _lastSuccessfulFetch < _cacheDuration)
-        //        {
-        //            TimeSpan elapsed = DateTime.Now - _lastSuccessfulFetch;
-        //            return _cachedServerTime.Add(elapsed);
-        //        }
-
-        //        // Пробуем обновить кэш
-        //        bool fetched = TryFetchServerTime();
-
-        //        if (fetched)
-        //        {
-        //            // Успешно обновили
-        //            TimeSpan elapsed = DateTime.Now - _lastSuccessfulFetch;
-        //            return _cachedServerTime.Add(elapsed);
-        //        }
-
-        //        // Не удалось обновить, но есть старый кэш
-        //        if (_cachedServerTime != DateTime.MinValue)
-        //        {
-        //            TimeSpan cacheAge = DateTime.Now - _lastSuccessfulFetch;
-
-        //            // Если кэш не слишком старый - используем его
-        //            if (cacheAge < _maxCacheAge)
-        //            {
-        //                Console.WriteLine($"[TimeSync] Внимание: используем кэш возрастом {cacheAge.TotalHours:F1} часов");
-
-        //                TimeSpan elapsed = DateTime.Now - _lastSuccessfulFetch;
-        //                return _cachedServerTime.Add(elapsed);
-        //            }
-        //        }
-
-        //        // Совсем нет данных - возвращаем локальное время с пометкой
-        //        Console.WriteLine($"[TimeSync] Критично: нет данных о времени сервера");
-        //        return DateTime.Now; // или new DateTime(1,1,1) если нужен признак ошибки
-        //    }
-        //}
+              
 
         // Добавьте SemaphoreSlim для асинхронной блокировки
         private static readonly SemaphoreSlim _asyncLock = new SemaphoreSlim(1, 1);
@@ -2338,20 +2293,44 @@ namespace Cash8Avalon
         {
             get
             {
-                if (_fptr == null)
+                if ((_fptr == null)&&(!Avalonia.Controls.Design.IsDesignMode))
                 {
-                    //_fptr = new Fptr(Application.StartupPath+ "/fptr10.dll");
                     _fptr = new Fptr();
                     setConnectSetting(_fptr);
                     _fptr.open();
+                    // if (_fptr.errorCode() != 0)
+                    // {
+                    //     int vasya=100;
+                    // }
                 }
 
                 return _fptr;
             }
-            //set
-            //{
-            //    _fptr = value;
-            //}
+        }
+        
+        public static void CloseFn()
+        {
+            if (_fptr == null) return;
+
+            try
+            {
+                try
+                {
+                    _fptr.close(); // если устройство не было открыто — может бросить исключение,
+                    // поэтому отдельный try: главное — не помешать выходу из приложения
+                }
+                catch { }
+
+                try
+                {
+                    (_fptr as IDisposable)?.Dispose(); // освобождает нативные ресурсы libfptr
+                }
+                catch { }
+            }
+            finally
+            {
+                _fptr = null; // защита от повторного вызова
+            }
         }
 
         public static async Task<int> PrintingUsingLibraries(Window owner = null)
@@ -3955,29 +3934,56 @@ namespace Cash8Avalon
             }
         }
 
+        // private static void setConnectSetting(IFptr fptr)
+        // {
+        //     if (MainStaticClass.GetVariantConnectFN == 0)
+        //     {
+        //      Если винда то работает ком     
+        //         // fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_MODEL, AtolConstants.LIBFPTR_MODEL_ATOL_AUTO.ToString());
+        //         // fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_PORT, AtolConstants.LIBFPTR_PORT_COM.ToString());
+        //         // fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_COM_FILE, MainStaticClass.FnSerialPort);
+        //         // fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_BAUDRATE, AtolConstants.LIBFPTR_PORT_BR_115200.ToString());
+        //         если линукс то работает юсб
+        //         fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_PORT, (AtolConstants.LIBFPTR_PORT_USB).ToString());                
+        //     }
+        //     else if (MainStaticClass.GetVariantConnectFN == 1)
+        //     {
+        //         fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_MODEL, AtolConstants.LIBFPTR_MODEL_ATOL_AUTO.ToString());
+        //         fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_PORT, AtolConstants.LIBFPTR_PORT_TCPIP.ToString());
+        //         string[] ip_adress = GetFnIpaddr.Split(':');
+        //         fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_IPADDRESS, ip_adress[0]);
+        //         fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_IPPORT, ip_adress[1]);
+        //     }
+        //
+        //     fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_USE_COMMODITY_NAME_FOR_ADVANCE, "1");
+        //     fptr.applySingleSettings();
+        // }
+        
         private static void setConnectSetting(IFptr fptr)
         {
             if (MainStaticClass.GetVariantConnectFN == 0)
             {
-                //fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_MODEL, AtolConstants.LIBFPTR_MODEL_ATOL_AUTO.ToString());
-                //fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_PORT, AtolConstants.LIBFPTR_PORT_COM.ToString());
-                ////fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_PORT, AtolConstants.LIBFPTR_PORT_TCPIP.ToString());
-                //fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_COM_FILE, MainStaticClass.FnSerialPort);
-                ////fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_IPADDRESS, "10.21.200.46");
-                ////fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_IPPORT, "5555");            
-                //fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_BAUDRATE, AtolConstants.LIBFPTR_PORT_BR_115200.ToString());
-                fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_PORT, (AtolConstants.LIBFPTR_PORT_USB).ToString());                
+                if (OperatingSystem.IsWindows())
+                {
+                    // Windows — ККТ по COM-порту
+                    fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_MODEL, AtolConstants.LIBFPTR_MODEL_ATOL_AUTO.ToString());
+                    fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_PORT, AtolConstants.LIBFPTR_PORT_COM.ToString());
+                    fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_COM_FILE, MainStaticClass.FnSerialPort);
+                    fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_BAUDRATE, AtolConstants.LIBFPTR_PORT_BR_115200.ToString());
+                }
+                else
+                {
+                    // Linux — ККТ по USB
+                    fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_PORT, AtolConstants.LIBFPTR_PORT_USB.ToString());
+                }
             }
             else if (MainStaticClass.GetVariantConnectFN == 1)
             {
                 fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_MODEL, AtolConstants.LIBFPTR_MODEL_ATOL_AUTO.ToString());
-                //fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_PORT, AtolConstants.LIBFPTR_PORT_COM.ToString());
                 fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_PORT, AtolConstants.LIBFPTR_PORT_TCPIP.ToString());
-                //fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_COM_FILE, MainStaticClass.FnSerialPort);
                 string[] ip_adress = GetFnIpaddr.Split(':');
                 fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_IPADDRESS, ip_adress[0]);
                 fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_IPPORT, ip_adress[1]);
-                //fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_BAUDRATE, AtolConstants.LIBFPTR_PORT_BR_115200.ToString());                
             }
 
             fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_USE_COMMODITY_NAME_FOR_ADVANCE, "1");
@@ -6921,6 +6927,150 @@ namespace Cash8Avalon
 
         #region Внутренняя реализация
 
+        //    /// <summary>
+        //    /// Показывает модальное окно с корректным управлением фокусом, состоянием владельца и защитой от повторного входа.
+        //    /// </summary>
+        //    /// <param name="owner">Окно-владелец (обычно Cash_check)</param>
+        //    /// <param name="modalWindow">Экземпляр модального окна для показа</param>
+        //    /// <param name="elementToFocusAfterClose">Контрол, на который вернуть фокус после закрытия</param>
+        //    /// <param name="focusableElementsToDisable">Массив элементов, которые нужно временно сделать нефокусируемыми</param>
+        //    private static async Task ShowModalWindowInternal(
+        //Window owner,
+        //Window modalWindow,
+        //Control elementToFocusAfterClose,
+        //Control[] focusableElementsToDisable)
+        //    {
+        //        // ✅ ЗАЩИТА 1: Проверяем живое ли окно-владелец перед любыми действиями
+        //        if (owner == null || !owner.IsVisible)
+        //        {
+        //            Console.WriteLine("[Modal] Отмена: окно-владелец уже закрыто или скрыто.");
+        //            modalWindow?.Close();
+        //            return;
+        //        }
+
+        //        // Сохраняем исходное состояние
+        //        bool wasOwnerTopmost = owner.Topmost;
+        //        bool isDebugging = Debugger.IsAttached;
+
+        //        // Если owner - это наше окно чека, проверяем флаг рекурсии
+        //        if (owner is Cash_check cc && cc.IsShowingModal)
+        //        {
+        //            Console.WriteLine("⚠ Попытка открыть модальное окно, когда уже одно открыто. Пропуск.");
+        //            return;
+        //        }
+
+        //        // Взводим флаг (только если владелец — Cash_check)
+        //        if (owner is Cash_check cc2)
+        //            cc2.IsShowingModal = true;
+
+        //        try
+        //        {
+        //            // 1. Подготовка: снимаем фокус, блокируем элементы
+        //            await Dispatcher.UIThread.InvokeAsync(() =>
+        //            {
+        //                //owner.FocusManager?.ClearFocus();
+        //                owner.IsHitTestVisible = false;
+
+        //                if (focusableElementsToDisable != null)
+        //                {
+        //                    foreach (var element in focusableElementsToDisable)
+        //                    {
+        //                        if (element != null)
+        //                            element.Focusable = false;
+        //                    }
+        //                }
+        //            }, DispatcherPriority.Render);
+
+        //            // 2. Снимаем Topmost с родителя + задержка для оконного менеджера
+        //            owner.Topmost = false;
+        //            await Task.Delay(20);
+
+        //            // ✅ ЗАЩИТА 2: Повторная проверка прямо перед ShowDialog 
+        //            // (за 20мс задержки пользователь мог нажать "Закрыть" или отвалиться сеть)
+        //            if (!owner.IsVisible)
+        //            {
+        //                Console.WriteLine("[Modal] Отмена перед показом: окно-владелец закрылось во время задержки.");
+        //                modalWindow?.Close();
+        //                return;
+        //            }
+
+        //            // 3. Настройка и показ модального окна
+        //            modalWindow.Topmost = !isDebugging;
+
+        //            await modalWindow.ShowDialog(owner);
+        //        }
+        //        catch (InvalidOperationException ex) when (ex.Message.Contains("closed owner"))
+        //        {
+        //            // ✅ ЗАЩИТА 3: Ловушка для тех 0.001% случаев, если проверка IsVisible не успела сработать
+        //            Console.WriteLine($"[Modal] Intercepted Avalonia error: {ex.Message}");
+        //            modalWindow?.Close();
+        //        }
+        //        finally
+        //        {
+        //            // 4. Восстановление состояния владельца (гарантированно выполнится даже при исключении)
+        //            try
+        //            {
+        //                // ✅ ЗАЩИТА 4: Перед восстановлением свойств тоже проверяем
+        //                if (owner.IsVisible)
+        //                {
+        //                    if (!isDebugging) owner.Topmost = wasOwnerTopmost;
+        //                    owner.IsHitTestVisible = true;
+
+        //                    if (focusableElementsToDisable != null)
+        //                    {
+        //                        foreach (var element in focusableElementsToDisable)
+        //                        {
+        //                            if (element != null) element.Focusable = true;
+        //                        }
+        //                    }
+
+        //                    // Активируем окно-владелец
+        //                    if (owner.IsInitialized) owner.Activate();
+        //                }
+        //            }
+        //            catch (Exception ex)
+        //            {
+        //                Console.Error.WriteLine($"[Modal] Warning: Failed to restore owner state: {ex.Message}");
+        //            }
+
+        //            // 5. Восстановление фокуса (отложенное, для стабильности на Linux/WM)
+        //            Dispatcher.UIThread.Post(() =>
+        //            {
+        //                try
+        //                {
+        //                    // Проверяем, что окно ещё существует и видимо
+        //                    if (!owner.IsVisible || !owner.IsInitialized) return;
+
+        //                    owner.Focus();
+
+        //                    if (elementToFocusAfterClose != null)
+        //                    {
+        //                        if (elementToFocusAfterClose.Focusable && elementToFocusAfterClose.IsEnabled && elementToFocusAfterClose.IsVisible)
+        //                        {
+        //                            elementToFocusAfterClose.Focus();
+        //                        }
+        //                        else
+        //                        {
+        //                            var focusableChild = elementToFocusAfterClose.GetVisualDescendants()
+        //                                .OfType<Control>()
+        //                                .FirstOrDefault(c => c.Focusable && c.IsEnabled && c.IsVisible);
+
+        //                            if (focusableChild != null) focusableChild.Focus();
+        //                            else owner.Focus();
+        //                        }
+        //                    }
+        //                }
+        //                catch (Exception ex)
+        //                {
+        //                    Console.Error.WriteLine($"[Modal] Warning: Failed to restore focus: {ex.Message}");
+        //                }
+        //            }, DispatcherPriority.ContextIdle);
+
+        //            // 6. Сбрасываем флаг рекурсии
+        //            if (owner is Cash_check cc3) cc3.IsShowingModal = false;
+        //        }
+        //    }
+
         /// <summary>
         /// Показывает модальное окно с корректным управлением фокусом, состоянием владельца и защитой от повторного входа.
         /// </summary>
@@ -6929,10 +7079,10 @@ namespace Cash8Avalon
         /// <param name="elementToFocusAfterClose">Контрол, на который вернуть фокус после закрытия</param>
         /// <param name="focusableElementsToDisable">Массив элементов, которые нужно временно сделать нефокусируемыми</param>
         private static async Task ShowModalWindowInternal(
-    Window owner,
-    Window modalWindow,
-    Control elementToFocusAfterClose,
-    Control[] focusableElementsToDisable)
+        Window owner,
+        Window modalWindow,
+        Control elementToFocusAfterClose,
+        Control[] focusableElementsToDisable)
         {
             // ✅ ЗАЩИТА 1: Проверяем живое ли окно-владелец перед любыми действиями
             if (owner == null || !owner.IsVisible)
@@ -6962,7 +7112,9 @@ namespace Cash8Avalon
                 // 1. Подготовка: снимаем фокус, блокируем элементы
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    owner.FocusManager?.ClearFocus();
+                    // Avalonia 12: IFocusManager.ClearFocus() удалён.
+                    // Официальная замена — Focus(null): снимает фокус с текущего элемента.
+                    owner.FocusManager?.Focus(null);
                     owner.IsHitTestVisible = false;
 
                     if (focusableElementsToDisable != null)

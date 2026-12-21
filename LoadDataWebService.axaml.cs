@@ -1885,7 +1885,7 @@ namespace Cash8Avalon
                 DS ds = await ServiceLocator.DsAsync();
                 ds.Timeout = 60000;
 
-                byte[] result_query_byte = await ds.GetDataForCasheV8JasonAvalonAsync(
+                byte[] result_query_byte = await ds.GetDataForCasheV8JsonAvalonAsync(
                     nick_shop,
                     data_encrypt,
                     MainStaticClass.GetWorkSchema.ToString());

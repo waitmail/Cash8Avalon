@@ -8,7 +8,7 @@
         Height="166"
         CanResize="False"
         ExtendClientAreaToDecorationsHint="True"
-        ExtendClientAreaChromeHints="NoChrome">
+        WindowDecorations="BorderOnly">
     
     <Grid>
         <!-- Слой 1: Мигающий фон (только по краям) -->

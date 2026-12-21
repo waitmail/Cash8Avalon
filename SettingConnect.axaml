@@ -64,11 +64,10 @@
                                      IsVisible="False"/>
                         </StackPanel>
                         
-                        <CheckBox x:Name="checkBox1" 
-                                  Content="Показывать пароли"
-                                  IsVisible="False"
-                                  Checked="CheckBox1_CheckedChanged"
-                                  Unchecked="CheckBox1_CheckedChanged"/>
+                        <CheckBox x:Name="checkBox1"
+                        Content="Показывать пароли"
+                        IsVisible="False"
+                        IsCheckedChanged="CheckBox1_CheckedChanged"/>
                     </StackPanel>
                 </Border>
 
@@ -147,8 +146,7 @@
                                       x:Name="checkBox2"
                                       Content="Показывать пароль к серверу"
                                       IsVisible="False"
-                                      Checked="CheckBox2_CheckedChanged"
-                                      Unchecked="CheckBox2_CheckedChanged"/>
+                                      IsCheckedChanged="CheckBox2_CheckedChanged"/>
                         </Grid>
                         
                         <!-- Кнопка "Записать новые параметры" прямо под табличкой -->

@@ -36,20 +36,21 @@
 		
 
   <ItemGroup>
-	<PackageReference Include="Avalonia.Headless" Version="11.3.11" />
-    <PackageReference Include="Avalonia" Version="11.3.11" />
-    <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.11" />	  
-    <PackageReference Include="Avalonia.Desktop" Version="11.3.11" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.11" />
-    <PackageReference Include="Avalonia.Fonts.Inter" Version="11.3.11" />
-    <PackageReference Include="Avalonia.Markup.Xaml.Loader" Version="11.3.11" />
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-    <PackageReference Include="Npgsql" Version="10.0.1" />
-    <PackageReference Include="QRCoder" Version="1.8.0" />
-    <PackageReference Include="Svg.Controls.Avalonia" Version="11.3.9.2" />
-    <PackageReference Include="Svg.Skia" Version="3.4.1" />
-    <PackageReference Include="System.IO.Ports" Version="10.0.2" />	  
-  </ItemGroup>
+	  <PackageReference Include="Avalonia.Headless" Version="12.2.1" />
+	  <PackageReference Include="Avalonia" Version="12.2.1" />
+	  <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
+	  <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+	  <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+	  <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+	  <PackageReference Include="Avalonia.Markup.Xaml.Loader" Version="12.2.1" />
+	  <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+	  <PackageReference Include="Npgsql" Version="10.0.1" />
+	  <PackageReference Include="QRCoder" Version="1.8.0" />
+	  <PackageReference Include="SkiaSharp.NativeAssets.Linux" Version="4.151.1" />
+	  <PackageReference Include="Svg.Controls.Avalonia" Version="12.2.0.1" />	  
+	  <PackageReference Include="Svg.Skia" Version="5.2.5" />
+	  <PackageReference Include="System.IO.Ports" Version="10.0.2" />
+</ItemGroup>
   
   <ItemGroup>
   <!-- Копировать ВСЕ файлы из папки Assets -->

@@ -469,7 +469,7 @@ public static class MessageBox
                     CanMinimize = false,
                     CanMaximize = false,
                     ShowInTaskbar = false,
-                    SystemDecorations = SystemDecorations.None,
+                    SystemDecorations = WindowDecorations.None,
                     Topmost = true,
                     SizeToContent = SizeToContent.WidthAndHeight,
                     Background = Brushes.Transparent,

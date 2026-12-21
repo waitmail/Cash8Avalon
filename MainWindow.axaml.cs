@@ -84,6 +84,17 @@ namespace Cash8Avalon
 
             // Отписываемся, чтобы избежать повторных вызовов
             this.Closed -= MainWindow_Closed;
+            // ✅ Закрываем соединение с ККТ АТОЛ
+            // Вызываем СИНХРОННО и до остальной очистки: процесс не должен завершиться,
+            // пока libfptr не освободил USB-устройство
+            try
+            {
+                MainStaticClass.CloseFn(); // подставьте ваш класс, где живёт IFptr
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[MainWindow] Ошибка закрытия ККТ: {ex.Message}");
+            }
 
             // ✅ Очищаем DataContext для помощи GC
             this.DataContext = null;
@@ -92,9 +103,158 @@ namespace Cash8Avalon
             _viewModel = null;
             _lifetimeCts = null;
             _unloadingTimer = null;
-
+            Environment.Exit(0);
             Console.WriteLine("[MainWindow] Все ресурсы освобождены");
         }
+
+        //private async void MainWindow_Closing(object? sender, WindowClosingEventArgs e)
+        //{
+        //    // ✅ 1. Защита от повторного нажатия (Решает проблему "цикла")
+        //    if (_isClosingInProgress)
+        //    {
+        //        e.Cancel = true; // Отменяем попытку закрыть повторно, пока идет процесс
+        //        return;
+        //    }
+
+        //    if (_isReallyClosing) return;
+
+        //    // ✅ 2. Устанавливаем флаг и блокируем интерфейс сразу
+        //    _isClosingInProgress = true;
+        //    e.Cancel = true;
+        //    this.IsEnabled = false; // Блокируем главное окно, чтобы пользователь не кликал по нему
+
+        //    _unloadingTimer?.Stop();
+
+        //    // 3. Окно ожидания — общий SplashProgress (та же заставка, что при старте программы)
+        //    var waitSplash = new SplashProgress(new SplashProgressOptions
+        //    {
+        //        Title = "Завершение работы",
+        //        HeaderText = "Завершение работы...",
+        //        // ✅ Текст нейтральный, чтобы не пугать пользователя, если сеть отвалится
+        //        InitialMessage = "Идёт отправка данных на сервер.\nПожалуйста, подождите...",
+        //        AccentHex = "#2196F3",
+        //        AccentBackgroundHex = "#E3F2FD",
+        //        Decorations = WindowDecorations.BorderOnly,
+        //        ShowShadow = false,
+        //        ShowDoneState = false,
+        //        ResultHoldMs = 0
+        //    });
+
+        //    // ✅ Показываем окно ожидания поверх заблокированного главного окна
+        //    waitSplash.Show(this);
+
+        //    var stopwatch = new Stopwatch();
+        //    stopwatch.Start();
+
+        //    // ✅ Закрываем остальные окна (Cash_check и т.д.)
+        //    await Dispatcher.UIThread.InvokeAsync(() =>
+        //    {
+        //        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktopLifetime)
+        //        {
+        //            // Закрываем все окна, кроме главного и окна ожидания
+        //            var windowsToClose = desktopLifetime.Windows.Where(w => w != this && w != waitSplash.Window && w.IsVisible).ToList();
+        //            foreach (var win in windowsToClose) { try { win.Close(); } catch { } }
+        //        }
+        //    }, DispatcherPriority.Background);
+
+        //    // Даем время на закрытие дочерних окон
+        //    await Task.Delay(100);
+
+        //    // 4. ВЫГРУЗКА ДАННЫХ (с жестким таймаутом)
+        //    try
+        //    {
+        //        Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] Начало выгрузки...");
+
+        //        // ✅ Запускаем задачу выгрузки, НЕ ожидая её (нет await).
+        //        // Используем _lifetimeCts.Token, чтобы можно было послать сигнал отмены.
+        //        // 1. Создаем объект для передачи прогресса (обновляет текст в окне ожидания)
+        //        var progress = waitSplash.CreateProgress();
+
+        //        // 2. Передаем progress вторым аргументом!
+        //        var unloadTask = PerformUnloadAsync(_lifetimeCts.Token, progress);
+
+        //        // ✅ Запускаем таймер "нетерпения" (25 секунд)
+        //        var timeoutTask = Task.Delay(TimeSpan.FromSeconds(25));
+
+        //        // ✅ Ждем: кто закончится первым? Задача или Таймер?
+        //        var completedTask = await Task.WhenAny(unloadTask, timeoutTask);
+
+        //        if (completedTask == timeoutTask)
+        //        {
+        //            // Сработал таймер! Прошло 25 секунд.
+        //            Console.WriteLine($"⚠ Таймаут! Выгрузка не успела завершиться за 25 сек. Принудительное закрытие.");
+        //            MainStaticClass.WriteRecordErrorLog("Таймаут выгрузки (25 сек). Приложение закрыто принудительно.", "MainWindow_Closing", 0, MainStaticClass.CashDeskNumber, "Timeout");
+
+        //            // Просим задачу остановиться
+        //            if (_lifetimeCts != null && !_lifetimeCts.IsCancellationRequested)
+        //            {
+        //                _lifetimeCts.Cancel();
+        //            }
+
+        //            // ✅ ИСПРАВЛЕНИЕ: "Наблюдаем" за брошенной задачей, чтобы не потерять ошибку
+        //            _ = unloadTask.ContinueWith(t =>
+        //            {
+        //                if (t.IsFaulted && t.Exception?.InnerException is not OperationCanceledException)
+        //                {
+        //                    Console.WriteLine($"[Background] Ошибка выгрузки: {t.Exception?.InnerException?.Message}");
+        //                    MainStaticClass.WriteRecordErrorLog(t.Exception?.InnerException, 0, MainStaticClass.CashDeskNumber, "UnloadAsync (background)");
+        //                }
+        //            }, TaskScheduler.Default);
+        //        }
+        //        else
+        //        {
+        //            // Задача завершилась РАНЬШЕ таймера (успех или ошибка внутри задачи)
+        //            // Теперь проверяем, не упала ли она с ошибкой
+        //            try
+        //            {
+        //                await unloadTask; // Получаем результат (или исключение)
+        //                Console.WriteLine($"✓ Выгрузка завершена успешно за {stopwatch.Elapsed.TotalSeconds:F1} сек");
+        //            }
+        //            catch (Exception ex)
+        //            {
+        //                Console.WriteLine($"✗ Ошибка выгрузки: {ex.Message}");
+        //                MainStaticClass.WriteRecordErrorLog(ex, 0, MainStaticClass.CashDeskNumber, "Ошибка выгрузки при закрытии приложения");
+        //            }
+        //        }
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        // Общая ошибка (например, при создании задач)
+        //        Console.WriteLine($"✗ Критическая ошибка в блоке закрытия: {ex.Message}");
+        //    }
+        //    finally
+        //    {
+        //        // 5. Финальная очистка
+        //        stopwatch.Stop();
+
+        //        // Заставка закрывается вместе со своим таймером и анимацией
+        //        waitSplash.CloseSplash();
+
+        //        if (_unloadingTimer != null)
+        //        {
+        //            _unloadingTimer.Tick -= UnloadingTimer_Tick;
+        //        }
+
+        //        if (_lifetimeCts != null && !_lifetimeCts.IsCancellationRequested)
+        //        {
+        //            _lifetimeCts.Cancel();
+        //        }
+
+        //        if (MainStaticClass.MainWindow == this)
+        //        {
+        //            MainStaticClass.MainWindow = null;
+        //        }
+
+        //        _isDisposed = true;
+
+        //        _lifetimeCts?.Dispose();
+        //    }
+
+        //    // ✅ Снимаем обработчик и закрываем окно
+        //    _isReallyClosing = true;
+        //    this.Closing -= MainWindow_Closing;
+        //    this.Close();
+        //}
 
         private async void MainWindow_Closing(object? sender, WindowClosingEventArgs e)
         {
@@ -114,63 +274,26 @@ namespace Cash8Avalon
 
             _unloadingTimer?.Stop();
 
-            // 3. Создаем окно ожидания
-            var waitWindow = new Window
+            // 3. Окно ожидания — общий SplashProgress (та же заставка, что при старте программы)
+            var waitSplash = new SplashProgress(new SplashProgressOptions
             {
                 Title = "Завершение работы",
-                SizeToContent = SizeToContent.WidthAndHeight,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                CanResize = false,
-                SystemDecorations = SystemDecorations.BorderOnly,
-                Topmost = true
-            };
-
-            var stackPanel = new StackPanel { Margin = new Thickness(30), Spacing = 15, HorizontalAlignment = HorizontalAlignment.Center };
-            var titleText = new TextBlock { Text = "Завершение работы...", FontSize = 18, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center };
-
-            // ✅ Изменил текст, чтобы не пугать пользователя, если сеть отвалится
-            var unloadingMessageText = new TextBlock { Text = "Идёт отправка данных на сервер.\nПожалуйста, подождите...", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 400 };
-            
-            var timerText = new TextBlock { Text = "⏱ 0 сек", FontSize = 16, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse("#2196F3")), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 5) };
-            var progressBar = new ProgressBar { Width = 300, Height = 8, IsIndeterminate = true, Foreground = new SolidColorBrush(Color.Parse("#2196F3")), Background = new SolidColorBrush(Color.Parse("#E3F2FD")), Margin = new Thickness(0, 5, 0, 5), HorizontalAlignment = HorizontalAlignment.Center };
-            var dotsPanel = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 5 };
-            for (int i = 0; i < 3; i++)
-            {
-                dotsPanel.Children.Add(new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.Parse("#2196F3")), Opacity = 0.3 });
-            }
-            stackPanel.Children.Add(titleText);
-            stackPanel.Children.Add(unloadingMessageText);
-            stackPanel.Children.Add(timerText);
-            stackPanel.Children.Add(progressBar);
-            stackPanel.Children.Add(dotsPanel);
-            waitWindow.Content = stackPanel;
+                HeaderText = "Завершение работы...",
+                // ✅ Текст нейтральный, чтобы не пугать пользователя, если сеть отвалится
+                InitialMessage = "Идёт отправка данных на сервер.\nПожалуйста, подождите...",
+                AccentHex = "#2196F3",
+                AccentBackgroundHex = "#E3F2FD",
+                Decorations = Avalonia.Controls.WindowDecorations.BorderOnly,
+                ShowShadow = false,
+                ShowDoneState = false,
+                ResultHoldMs = 0
+            });
 
             // ✅ Показываем окно ожидания поверх заблокированного главного окна
-            waitWindow.Show(this);
+            waitSplash.Show(this);
 
             var stopwatch = new Stopwatch();
             stopwatch.Start();
-
-            var uiTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-            int dotAnimationStep = 0;
-            uiTimer.Tick += (s, ev) =>
-            {
-                if (stopwatch.IsRunning)
-                {
-                    var elapsed = stopwatch.Elapsed;
-                    timerText.Text = $"⏱ {elapsed.Seconds}.{elapsed.Milliseconds / 100} сек";
-                    dotAnimationStep++;
-                    for (int i = 0; i < dotsPanel.Children.Count; i++)
-                    {
-                        if (dotsPanel.Children[i] is Border dot)
-                        {
-                            double opacity = 0.3 + 0.7 * Math.Sin(dotAnimationStep * 0.1 + i * 2);
-                            dot.Opacity = Math.Max(0.2, Math.Min(1.0, opacity));
-                        }
-                    }
-                }
-            };
-            uiTimer.Start();
 
             // ✅ Закрываем остальные окна (Cash_check и т.д.)
             await Dispatcher.UIThread.InvokeAsync(() =>
@@ -178,7 +301,7 @@ namespace Cash8Avalon
                 if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktopLifetime)
                 {
                     // Закрываем все окна, кроме главного и окна ожидания
-                    var windowsToClose = desktopLifetime.Windows.Where(w => w != this && w != waitWindow && w.IsVisible).ToList();
+                    var windowsToClose = desktopLifetime.Windows.Where(w => w != this && w != waitSplash.Window && w.IsVisible).ToList();
                     foreach (var win in windowsToClose) { try { win.Close(); } catch { } }
                 }
             }, DispatcherPriority.Background);
@@ -193,11 +316,8 @@ namespace Cash8Avalon
 
                 // ✅ Запускаем задачу выгрузки, НЕ ожидая её (нет await).
                 // Используем _lifetimeCts.Token, чтобы можно было послать сигнал отмены.
-                // 1. Создаем объект для передачи прогресса (сразу перед запуском задачи)
-                var progress = new Progress<string>(message =>
-                {
-                    unloadingMessageText.Text = message; // обновляем текст в спинере
-                });
+                // 1. Создаем объект для передачи прогресса (обновляет текст в окне ожидания)
+                var progress = waitSplash.CreateProgress();
 
                 // 2. Передаем progress вторым аргументом!
                 var unloadTask = PerformUnloadAsync(_lifetimeCts.Token, progress);
@@ -254,10 +374,10 @@ namespace Cash8Avalon
             finally
             {
                 // 5. Финальная очистка
-                uiTimer.Stop();
                 stopwatch.Stop();
 
-                if (waitWindow.IsVisible) waitWindow.Close();
+                // Заставка закрывается вместе со своим таймером и анимацией
+                waitSplash.CloseSplash();
 
                 if (_unloadingTimer != null)
                 {
@@ -338,56 +458,6 @@ namespace Cash8Avalon
             }
         }
 
-        // Хелпер для привязки жизненного цикла (чтобы фантомы не висели в панели задач)
-        private static void SetWindowOwner(Window target, Window owner)
-        {
-            typeof(WindowBase).GetProperty(nameof(WindowBase.Owner))?.SetValue(target, owner);
-        }
-
-        //public async Task UpdateChecksIfDateValidAsync()
-        //{
-        //    // 1. Проверяем условие: если СЕГОДНЯ меньше 01.07.2026
-        //    DateTime limitDate = new DateTime(2026, 7, 7);
-
-        //    if (DateTime.Today >= limitDate)
-        //    {
-        //        Console.WriteLine("Текущая дата больше или равна 07.07.2026. Запрос не выполняется.");
-        //        return;
-        //    }
-
-        //    // 2. Выполняем запрос, если условие выполнено
-        //    string sqlQuery = @"
-        //    UPDATE public.checks_header 
-        //    SET extra = false, is_sent = 0 
-        //    WHERE its_deleted = 0 
-        //      AND non_cash_money <> 0 
-        //      AND date_time_write < @targetDate
-        //      AND extra = true";
-
-        //    try
-        //    {
-        //        using (var connection = MainStaticClass.NpgsqlConn())
-        //        {
-        //            await connection.OpenAsync();
-
-        //            using (var command = new NpgsqlCommand(sqlQuery, connection))
-        //            {
-        //                // Передаем дату как параметр (формат YYYY-MM-DD безопасно передается в Npgsql)
-        //                // Если вам нужно строго '04.07.2026', передаем именно эту дату
-        //                command.Parameters.AddWithValue("@targetDate", limitDate);
-
-        //                int rowsAffected = await command.ExecuteNonQueryAsync();
-        //                Console.WriteLine($"Запрос успешно выполнен. Обновлено строк: {rowsAffected}");
-        //            }
-        //        }
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        Console.WriteLine($"Ошибка при выполнении запроса: {ex.Message}");
-        //        // Здесь можно добавить логирование ошибки
-        //    }
-        //}
-
         public async Task UpdateChecksIfDateValidAsync()
         {
 
@@ -435,9 +505,85 @@ namespace Cash8Avalon
         }
 
 
+        // ============================================================
+        // ЗАПУСК ПРИЛОЖЕНИЯ: КОНВЕЙЕР ШАГОВ
+        // ============================================================
+        // Каждый шаг — отдельный метод с одной ответственностью.
+        // RunStartupPipelineAsync управляет порядком и досрочным прерыванием запуска.
+        // ============================================================
+
         protected override async void OnOpened(EventArgs e)
         {
             MainStaticClass.MainWindow = this;
+
+            try
+            {
+                await RunStartupPipelineAsync(e);
+            }
+            catch (Exception ex)
+            {
+                // ✅ Защита async void: необработанное исключение больше не уронит приложение
+                Console.WriteLine($"✗ Критическая ошибка OnOpened: {ex.Message}");
+                if (!_isDisposed)
+                {
+                    await Task.Delay(150);
+                    await ShowSafeMessage($"✗ Критическая ошибка: {ex.Message}", "Старт программы", MessageBoxButton.OK, MessageBoxType.Error);
+                    this.Close();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Последовательность шагов запуска. Любой шаг может прервать конвейер.
+        /// Порядок и точки возврата сохранены 1:1 с прежним методом OnOpened.
+        /// </summary>
+        private async Task RunStartupPipelineAsync(EventArgs e)
+        {
+            // Шаг 1. Геометрия окна (максимизация, Linux-хак с Topmost)
+            await ApplyWindowLayoutAsync();
+
+            // Шаг 2. Проверка свободного места на диске
+            await CheckDiskSpaceAsync();
+            if (_isDisposed) return;
+
+            // Шаг 3. Файл настроек и загрузка конфигурации
+            await EnsureSettingsFileAsync();
+            await LoadConfigurationAsync(e);
+            if (_isDisposed) return;
+
+            // Шаг 4. Проверка обновлений (false — запуск прерван: обновились или окно закрыто)
+            if (!await CheckForUpdatesAsync()) return;
+
+            // Шаг 5. Синхронизация пользователей
+            string usersSyncStatus = await SyncUsersAsync();
+            if (_isDisposed) return;
+
+            // Шаг 6. Авторизация
+            bool loginSuccess = await AuthorizeAsync(usersSyncStatus);
+            if (_isDisposed) return;
+
+            // Шаг 7. ⚡ СРАЗУ после ввода пароля открываем окно списка чеков.
+            // В самом открытии — ни одного обращения к БД и ФН.
+            // Все прежние проверки (заголовок, БД, ФН, CDN, меню) уходят в фоновую задачу.
+            if (loginSuccess)
+            {
+                OpenChecksListFast();
+                _ = RunDeferredPostLoginChecksAsync();
+            }
+            else
+            {
+                this.Close();
+            }
+
+            // Бывший Шаг 8 (синхронизация времени) перенесён в RunDeferredPostLoginChecksAsync,
+            // чтобы UI-поток оставался свободным для отрисовки списка чеков.
+        }
+
+        /// <summary>
+        /// Шаг 1. Размеры окна: максимизация + Linux-хак с Topmost.
+        /// </summary>
+        private async Task ApplyWindowLayoutAsync()
+        {
             await Task.Delay(50);
 
             if (OperatingSystem.IsLinux())
@@ -458,10 +604,13 @@ namespace Cash8Avalon
             {
                 this.WindowState = WindowState.Maximized;
             }
+        }
 
-            // ==========================================
-            // ПРОВЕРКА СВОБОДНОГО МЕСТА (УНИВЕРСАЛЬНО: WINDOWS + LINUX)
-            // ==========================================
+        /// <summary>
+        /// Шаг 2. Проверка свободного места на диске (универсально: Windows + Linux).
+        /// </summary>
+        private async Task CheckDiskSpaceAsync()
+        {
             try
             {
                 string basePath = AppDomain.CurrentDomain.BaseDirectory;
@@ -498,8 +647,13 @@ namespace Cash8Avalon
             {
                 Console.WriteLine($"[WARNING] Не удалось проверить свободное место на диске: {ex.Message}");
             }
+        }
 
-
+        /// <summary>
+        /// Шаг 3a. Если файла настроек нет — создаем дефолтный и предупреждаем пользователя.
+        /// </summary>
+        private async Task EnsureSettingsFileAsync()
+        {
             string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Setting.gaa");
             if (!File.Exists(configPath))
             {
@@ -508,6 +662,14 @@ namespace Cash8Avalon
                 await ShowSafeMessage($"Не обнаружен файл Setting.gaa...", "Проверка файлов настроек", MessageBoxButton.OK, MessageBoxType.Error);
                 await Task.Delay(100);
             }
+        }
+
+        /// <summary>
+        /// Шаг 3b. Загрузка конфигурации и начальное состояние меню.
+        /// </summary>
+        private async Task LoadConfigurationAsync(EventArgs e)
+        {
+            string configPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Setting.gaa");
 
             Console.WriteLine($"Загружаем конфигурацию из: {configPath}");
             MainStaticClass.loadConfig(configPath);
@@ -515,224 +677,118 @@ namespace Cash8Avalon
             UpdateMenuVisibility(0);
 
             await Task.Delay(50);
+        }
 
-            string usersSyncStatus = "Статус синхронизации неизвестен";
+        /// <summary>
+        /// Шаг 4. Проверка обновлений через окно-заставку.
+        /// Возвращает false, если запуск нужно прервать (окно закрыто или обновление успешно установлено).
+        /// </summary>
+        private async Task<bool> CheckForUpdatesAsync()
+        {
             bool hasUpdate = false;
 
-            // ==========================================
-            // БЛОК 1: ПРОВЕРКА ОБНОВЛЕНИЙ
-            // ==========================================
-            var checkUpdateWindow = new Window
+            var options = new SplashProgressOptions
             {
                 Title = "Проверка обновлений",
-                SizeToContent = SizeToContent.WidthAndHeight,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                CanResize = false,
-                SystemDecorations = SystemDecorations.None,
-                Topmost = true,
-                Background = null
+                InitialMessage = "Идёт проверка наличия обновлений на сервере.",
+                AccentHex = "#4CAF50",
+                AccentBackgroundHex = "#E8F5E9"
             };
-
-            var shadowWrapper1 = new Border
-            {
-                Background = Brushes.White,
-                Margin = new Thickness(8),
-                CornerRadius = new CornerRadius(4),
-                BoxShadow = new BoxShadows(new BoxShadow { Blur = 25.0, OffsetY = 5.0, Spread = 0, Color = Color.FromArgb(150, 33, 150, 243) }),
-                BorderBrush = new SolidColorBrush(Color.Parse("#2196F3")),
-                BorderThickness = new Thickness(1)
-            };
-
-            var stackPanel1 = new StackPanel { Margin = new Thickness(30), Spacing = 15, HorizontalAlignment = HorizontalAlignment.Center };
-            stackPanel1.Children.Add(new TextBlock { Text = "Проверка обновлений", FontSize = 18, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center });
-            var updateMessageText = new TextBlock { Text = "Идёт проверка наличия обновлений на сервере.", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 400 };
-            var timerText1 = new TextBlock { Text = "⏱ 0 сек", FontSize = 16, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse("#4CAF50")), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 5) };
-            var progressBar1 = new ProgressBar { Width = 300, Height = 8, IsIndeterminate = true, Foreground = new SolidColorBrush(Color.Parse("#4CAF50")), Background = new SolidColorBrush(Color.Parse("#E8F5E9")), Margin = new Thickness(0, 5, 0, 5), HorizontalAlignment = HorizontalAlignment.Center };
-            var dotsPanel1 = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 5 };
-            for (int i = 0; i < 3; i++) dotsPanel1.Children.Add(new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.Parse("#4CAF50")), Opacity = 0.3 });
-
-            stackPanel1.Children.Add(updateMessageText);
-            stackPanel1.Children.Add(timerText1);
-            stackPanel1.Children.Add(progressBar1);
-            stackPanel1.Children.Add(dotsPanel1);
-
-            // СВЯЗЫВАЕМ ВСЁ ВМЕСТЕ:
-            shadowWrapper1.Child = stackPanel1;       // 1. Кладем точки внутрь рамки
-            checkUpdateWindow.Content = shadowWrapper1; // 2. Кладем рамку в окно
-            SetWindowOwner(checkUpdateWindow, this);   // 3. Привязываем жизненный цикл
-
-            var stopwatch1 = Stopwatch.StartNew();
-            DispatcherTimer uiTimer1 = null;
-            int dotAnimationStep1 = 0;
 
             try
             {
-                uiTimer1 = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-                uiTimer1.Tick += (s, ev) =>
+                hasUpdate = await SplashProgress.RunAsync(this, options, async splash =>
                 {
-                    if (stopwatch1.IsRunning)
+                    bool result = false;
+                    try
                     {
-                        var elapsed = stopwatch1.Elapsed;
-                        timerText1.Text = $"⏱ {elapsed.Seconds}.{elapsed.Milliseconds / 100} сек";
-                        dotAnimationStep1++;
-                        for (int i = 0; i < dotsPanel1.Children.Count; i++)
-                        {
-                            if (dotsPanel1.Children[i] is Border dot)
-                                dot.Opacity = Math.Max(0.2, Math.Min(1.0, 0.3 + 0.7 * Math.Sin(dotAnimationStep1 * 0.1 + i * 2)));
-                        }
+                        result = await Task.Run(() => MainStaticClass.CheckNewVersionProgrammAsync());
+                        splash.SetMessage(result ? "Доступно обновление!" : "Для вашей версии обновлений нет.");
                     }
-                };
-
-                checkUpdateWindow.Show();
-                uiTimer1.Start();
-
-                try
-                {
-                    hasUpdate = await Task.Run(() => MainStaticClass.CheckNewVersionProgrammAsync());
-                    updateMessageText.Text = hasUpdate ? "Доступно обновление!" : "Для вашей версии обновлений нет.";
-                }
-                catch
-                {
-                    updateMessageText.Text = "Не удалось проверить обновления.";
-                }
-                finally
-                {
-                    progressBar1.IsIndeterminate = false;
-                    timerText1.Text = "Готово";
-                    uiTimer1.Stop();
-                    stopwatch1.Stop();
-                    await Task.Delay(2000); // Даем прочитать результат
-                    checkUpdateWindow.Close();
-                    await Task.Delay(150);   // Даем панели задач Windows обновиться
-                }
+                    catch
+                    {
+                        splash.SetMessage("Не удалось проверить обновления.");
+                    }
+                    return result;
+                });
             }
-            catch (Exception ex) { Console.WriteLine($"Ошибка обновлений: {ex.Message}"); }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Ошибка обновлений: {ex.Message}");
+            }
 
-            if (_isDisposed) return;
+            if (_isDisposed) return false;
+
             if (hasUpdate)
             {
                 bool updateSuccess = await ShowUpdateWindowModalAsync(false);
-                if (updateSuccess) { this.Close(); return; }
+                if (updateSuccess) { this.Close(); return false; }
             }
 
-            // ==========================================
-            // БЛОК 2: ЗАГРУЗКА ПОЛЬЗОВАТЕЛЕЙ
-            // ==========================================
-            var loadUsersWindow = new Window
+            return true;
+        }
+
+        /// <summary>
+        /// Шаг 5. Загрузка списка пользователей через окно-заставку.
+        /// Возвращает статус для заголовка окна авторизации.
+        /// </summary>
+        private async Task<string> SyncUsersAsync()
+        {
+            string usersSyncStatus = "Статус синхронизации неизвестен";
+
+            var options = new SplashProgressOptions
             {
                 Title = "Синхронизация",
-                SizeToContent = SizeToContent.WidthAndHeight,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                CanResize = false,
-                SystemDecorations = SystemDecorations.None,
-                Topmost = true,
-                Background = null
+                InitialMessage = "Идёт загрузка списка пользователей...",
+                AccentHex = "#4CAF50",
+                AccentBackgroundHex = "#E8F5E9"
             };
-
-            var shadowWrapper2 = new Border
-            {
-                Background = Brushes.White,
-                Margin = new Thickness(8),
-                CornerRadius = new CornerRadius(4),
-                BoxShadow = new BoxShadows(new BoxShadow { Blur = 25.0, OffsetY = 5.0, Spread = 0, Color = Color.FromArgb(150, 33, 150, 243) }),
-                BorderBrush = new SolidColorBrush(Color.Parse("#2196F3")),
-                BorderThickness = new Thickness(1)
-            };
-
-            var stackPanel2 = new StackPanel { Margin = new Thickness(30), Spacing = 15, HorizontalAlignment = HorizontalAlignment.Center };
-            stackPanel2.Children.Add(new TextBlock { Text = "Синхронизация", FontSize = 18, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center });
-            var usersMessageText = new TextBlock { Text = "Идёт загрузка списка пользователей...", FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 400 };
-            var timerText2 = new TextBlock { Text = "⏱ 0 сек", FontSize = 16, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse("#4CAF50")), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 5) };
-            var progressBar2 = new ProgressBar { Width = 300, Height = 8, IsIndeterminate = true, Foreground = new SolidColorBrush(Color.Parse("#4CAF50")), Background = new SolidColorBrush(Color.Parse("#E8F5E9")), Margin = new Thickness(0, 5, 0, 5), HorizontalAlignment = HorizontalAlignment.Center };
-            var dotsPanel2 = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 5 };
-            for (int i = 0; i < 3; i++) dotsPanel2.Children.Add(new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Color.Parse("#4CAF50")), Opacity = 0.3 });
-
-            stackPanel2.Children.Add(usersMessageText);
-            stackPanel2.Children.Add(timerText2);
-            stackPanel2.Children.Add(progressBar2);
-            stackPanel2.Children.Add(dotsPanel2);
-
-            // СВЯЗЫВАЕМ ВСЁ ВМЕСТЕ:
-            shadowWrapper2.Child = stackPanel2;        // 1. Кладем точки внутрь рамки
-            loadUsersWindow.Content = shadowWrapper2;  // 2. Кладем рамку в окно
-            SetWindowOwner(loadUsersWindow, this);    // 3. Привязываем жизненный цикл
-
-            var stopwatch2 = Stopwatch.StartNew();
-            DispatcherTimer uiTimer2 = null;
-            int dotAnimationStep2 = 0;
 
             try
             {
-                uiTimer2 = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
-                uiTimer2.Tick += (s, ev) =>
+                usersSyncStatus = await SplashProgress.RunAsync(this, options, async splash =>
                 {
-                    if (stopwatch2.IsRunning)
+                    try
                     {
-                        var elapsed = stopwatch2.Elapsed;
-                        timerText2.Text = $"⏱ {elapsed.Seconds}.{elapsed.Milliseconds / 100} сек";
-                        dotAnimationStep2++;
-                        for (int i = 0; i < dotsPanel2.Children.Count; i++)
+                        // Ждем результат
+                        bool success = await Task.Run(() => GetUsers(_lifetimeCts.Token));
+
+                        if (success)
                         {
-                            if (dotsPanel2.Children[i] is Border dot)
-                                dot.Opacity = Math.Max(0.2, Math.Min(1.0, 0.3 + 0.7 * Math.Sin(dotAnimationStep2 * 0.1 + i * 2)));
+                            usersSyncStatus = "Пользователи синхронизированы";
+                            splash.SetMessage("Список пользователей успешно загружен!", "#000000");
                         }
+                        else
+                        {
+                            usersSyncStatus = "Ошибка обновления пользователей";
+                            splash.SetMessage("Не удалось загрузить пользователей. Подробности в логах.", "#D32F2F");
+                        }
+
+                        await UpdateChecksIfDateValidAsync();
                     }
-                };
-
-                loadUsersWindow.Show();
-                uiTimer2.Start();
-
-                try
-                {
-                    // Ждем результат
-                    bool success = await Task.Run(() => GetUsers(_lifetimeCts.Token));
-
-                    if (success)
+                    catch (Exception ex)
                     {
-                        usersSyncStatus = "Пользователи синхронизированы";
-                        usersMessageText.Text = "Список пользователей успешно загружен!";
-
-                        // ✅ Успех: можно явно вернуть стандартный цвет (хотя он и так черный)
-                        usersMessageText.Foreground = Brushes.Black;
+                        splash.SetMessage("Критическая ошибка загрузки.", "#D32F2F");
                     }
-                    else
-                    {
-                        usersSyncStatus = "Ошибка обновления пользователей";
-                        usersMessageText.Text = "Не удалось загрузить пользователей. Подробности в логах.";
-
-                        // ❌ Ошибка: красим шрифт в красный!
-                        usersMessageText.Foreground = new SolidColorBrush(Color.Parse("#D32F2F")); // Красный цвет
-                    }
-                    await UpdateChecksIfDateValidAsync();
-                }
-                catch (Exception ex)
-                {
-                    usersMessageText.Text = "Критическая ошибка загрузки.";
-                    // ❌ Критическая ошибка: тоже красим в красный
-                    usersMessageText.Foreground = new SolidColorBrush(Color.Parse("#D32F2F"));
-                }
-                finally
-                {
-                    // ... ваш код остановки таймера и закрытия окна ...
-                    progressBar2.IsIndeterminate = false;
-                    timerText2.Text = "Готово";
-                    uiTimer2.Stop();
-                    stopwatch2.Stop();
-                    await Task.Delay(2000);
-                    loadUsersWindow.Close();
-                    await Task.Delay(150);
-                }
+                    return usersSyncStatus;
+                });
             }
-            catch (Exception ex) { Console.WriteLine($"Ошибка пользователей: {ex.Message}"); }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Ошибка пользователей: {ex.Message}");
+            }
 
-            if (_isDisposed) return;
+            return usersSyncStatus;
+        }
 
-            // ==========================================
-            // ЭТАП 2: АВТОРИЗАЦИЯ
-            // ==========================================
+        /// <summary>
+        /// Шаг 6. Окно авторизации. true — вход выполнен.
+        /// </summary>
+        private async Task<bool> AuthorizeAsync(string usersSyncStatus)
+        {
             var loginWindow = new Interface_switching();
 
-            // Статус из Блока 2 попадает в заголовок окна логина
+            // Статус из Шага 5 попадает в заголовок окна логина
             loginWindow.Title = usersSyncStatus;
 
             bool loginSuccess = false;
@@ -741,218 +797,280 @@ namespace Cash8Avalon
 
             await loginWindow.ShowDialog(this); // Теперь фокус перехватится корректно!
 
-            if (_isDisposed) return;            
+            return loginSuccess;
+        }
 
-                if (loginSuccess)
+        /// <summary>
+        /// Шаг 7a. ⚡ Мгновенное открытие списка чеков сразу после ввода пароля.
+        /// Содержит ТОЛЬКО мгновенные операции: ни одного обращения к БД и ФН.
+        /// Всё остальное (прежний Шаг 7) выполняется в фоне: RunDeferredPostLoginChecksAsync.
+        /// </summary>
+        private void OpenChecksListFast()
+        {
+            var sw = Stopwatch.StartNew();
+            Console.WriteLine("[FAST-START] Пароль принят — открываем список чеков...");
+
+            MainStaticClass.Last_Send_Last_Successful_Sending = DateTime.Now;
+            MainStaticClass.Last_Write_Check = DateTime.Now.AddSeconds(1);
+
+            // Заголовок без обращений к БД и ФН — остаток допишется в фоне
+            this.Title = "Касса   " + MainStaticClass.CashDeskNumber;
+            this.Title += " | " + MainStaticClass.Nick_Shop;
+            this.Title += " | " + MainStaticClass.version();
+
+            UpdateMenuVisibility(MainStaticClass.Code_right_of_user);
+            _viewModel.OpenCashChecks();
+
+            sw.Stop();
+            Console.WriteLine($"[FAST-START] Список чеков открыт за {sw.ElapsedMilliseconds} мс после ввода пароля");
+        }
+
+        /// <summary>
+        /// Шаг 7b. Все проверки прежнего RunPostLoginChecksAsync (заголовок, БД, ФН, CDN, меню),
+        /// но ВЫПОЛНЯЕМЫЕ В ФОНЕ после того, как окно списка чеков уже открыто.
+        /// Порядок и семантика проверок сохранены 1:1; фатальные ошибки (система
+        /// налогообложения, версия ФН) по-прежнему закрывают кассу — просто позже,
+        /// когда кассир уже видит список. Тяжёлые синхронные обращения к БД
+        /// (check_system_taxation, last_date_download_tovars, очистка логов) вынесены
+        /// в Task.Run, чтобы не подвешивать UI-поток.
+        /// </summary>
+        private async Task RunDeferredPostLoginChecksAsync()
+        {
+            var sw = Stopwatch.StartNew();
+            try
             {
-                try
-                {
-                    
-                    //UpdateMenuVisibility(MainStaticClass.Code_right_of_user);
-                    Console.WriteLine("=== ВЫПОЛНЕНИЕ ПРОВЕРОК ПРИ СТАРТЕ ===");
-                    MainStaticClass.Last_Send_Last_Successful_Sending = DateTime.Now;
-                    MainStaticClass.Last_Write_Check = DateTime.Now.AddSeconds(1);
+                Console.WriteLine("=== ВЫПОЛНЕНИЕ ПРОВЕРОК ПРИ СТАРТЕ (фоновые, окно списка уже открыто) ===");
 
-                    string version_program = await MainStaticClass.GetAtolDriverVersion();
+                // ⚡ Версия драйвера Атол может подгружать библиотеку и обращаться к ФН —
+                // выполняем строго вне UI-потока, иначе окно списка зависает сразу после появления.
+                string version_program = await Task.Run(async () => await MainStaticClass.GetAtolDriverVersion());
+                if (_isDisposed) return;
+
+                // Дописываем в заголовок то, что требует БД/ФН (в оригинале это делалось ДО открытия окна).
+                // last_date_download_tovars() — синхронный запрос к БД, поэтому в Task.Run.
+                string titleSuffix = await Task.Run(() =>
+                {
+                    string suffix = " | " + LoadDataWebService.last_date_download_tovars().ToString("yyyy-MM-dd hh:mm:ss");
+                    suffix += " | " + version_program;
+                    return suffix;
+                });
+                Dispatcher.UIThread.Post(() =>
+                {
                     if (_isDisposed) return;
+                    this.Title += titleSuffix;
+                });
 
-                    this.Title = "Касса   " + MainStaticClass.CashDeskNumber;
-                    this.Title += " | " + MainStaticClass.Nick_Shop;
-                    this.Title += " | " + MainStaticClass.version();
-                    this.Title += " | " + LoadDataWebService.last_date_download_tovars().ToString("yyyy-MM-dd hh:mm:ss");
-                    this.Title += " | " + version_program;
+                // Синхронные (conn.Open/ExecuteScalar) обращения к БД — в Task.Run, чтобы не блокировать UI
+                MainStaticClass.SystemTaxation = await Task.Run(async () => await check_system_taxation());
+                if (_isDisposed) return;
 
-                    MainStaticClass.SystemTaxation = await check_system_taxation();
+                bool constantsExist = await Task.Run(async () => await MainStaticClass.exist_table_name("constants"));
+                if (_isDisposed) return;
 
-                    if (await MainStaticClass.exist_table_name("constants"))
-                    {
-                        await check_add_field();
-                        await OrdersManager.UpdateWaitingOrdersDateAsync();
-                        _ = InventoryManager.FillDictionaryProductDataAsync(this);
-                        _ = Task.Run(() => InventoryManager.DictionaryPriceGiftAction);
-                        await UpdateUnloadingPeriod();
-
-                        int intervalMinutes = await MainStaticClass.GetUnloadingInterval();
-                        if (intervalMinutes > 0)
-                        {
-                            _unloadingTimer.Interval = TimeSpan.FromMinutes(intervalMinutes);
-                            _unloadingTimer.Start();
-                            Console.WriteLine($"✓ Таймер выгрузки запущен с интервалом {intervalMinutes} минут");
-                        }
-
-                        if (MainStaticClass.CashDeskNumber != 9)
-                        {
-                            PrintingUsingLibraries printing = new PrintingUsingLibraries();
-                            if (MainStaticClass.Use_Fiscall_Print)
-                            {
-                                printing = new PrintingUsingLibraries();
-                                await printing.getShiftStatus(this);
-                            }
-                            MainStaticClass.validate_date_time_with_fn(3, this);
-
-                            //if (MainStaticClass.SystemTaxation == 0)
-                            //{
-                            //    if (_isDisposed) return;
-                            //    await Task.Delay(250);
-                            //    await ShowSafeMessage("У вас не заполнена система налогообложения!\r\nСоздание и печать чеков невозможна!\r\nОБРАЩАЙТЕСЬ В БУХГАЛТЕРИЮ!", "Проверка системы налогообложения", MessageBoxButton.OK, MessageBoxType.Error);
-                            //}
-
-                            if (MainStaticClass.SystemTaxation == 0)
-                            {
-                                if (_isDisposed) return;
-
-                                // Даем UI потоку закончить отрисовку после окна логина
-                                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-
-                                await ShowSafeMessage(
-                                    "У вас не заполнена система налогообложения!\r\nСоздание и печать чеков невозможна!\r\nОБРАЩАЙТЕСЬ В БУХГАЛТЕРИЮ!",
-                                    "Проверка системы налогообложения",
-                                    MessageBoxButton.OK,
-                                    MessageBoxType.Error);
-
-                                // ⚠️ ОШИБКА ФАТАЛЬНАЯ - дальше идти нельзя, закрываем кассу!
-                                this.Close();
-                                return;
-                            }
-
-                            bool restart = false, error = false;
-                            MainStaticClass.check_version_fn(ref restart, ref error);
-                            if (!error && restart)
-                            {
-                                if (_isDisposed) return;
-                                await Task.Delay(250);
-                                await ShowSafeMessage("У вас неверно была установлена версия ФН, необходим перезапуск программы", "Проверка версии ФН", MessageBoxButton.OK, MessageBoxType.Error);
-                                this.Close();
-                                return;
-                            }
-                        //}
-
-                        //if (MainStaticClass.CashDeskNumber != 9)
-                        //{
-                            _= UploadPhoneClients();
-                            //await CheckCorectClients();
-                            //_= CheckCorectClients();
-                            _ = loadBonusClients();
-                            if (string.IsNullOrEmpty(MainStaticClass.CDN_Token))
-                            {
-                                if (_isDisposed) return;
-                                await Task.Delay(150);
-                                await ShowSafeMessage("В этой кассе не заполнен CDN токен!\r\nПРОДАЖА МАРКИРОВАННОГО ТОВАРА ОГРАНИЧЕНА!", "Проверка cdn токена", MessageBoxButton.OK, MessageBoxType.Error);
-                            }
-                            else
-                            {
-                                _ = LoadCdnWithStartAsync(_lifetimeCts.Token);
-                            }
-
-                            if (await MainStaticClass.PrintingUsingLibraries(this) == 1)
-                            {
-                                PrintingUsingLibraries printingUsingLibraries = new PrintingUsingLibraries();
-                                await printingUsingLibraries.CheckTaxationTypes(this);
-                            }
-                        }
-
-                        _ = CheckFilesAndFolders();
-                        Console.WriteLine("✓ ВСЕ ПРОВЕРКИ УСПЕШНО ВЫПОЛНЕНЫ");
-                    }
-                    else
-                    {
-                        if (_isDisposed) return;
-                        await Task.Delay(150);
-                        await ShowSafeMessage("В этой бд нет таблицы constatnts, необходимо создать таблицы бд", "Проверка наличия таблицы", MessageBoxButton.OK, MessageBoxType.Error);
-                    }
-                    
-                    UpdateMenuVisibility(MainStaticClass.Code_right_of_user);
-                    _viewModel.OpenCashChecks();
-                }
-                catch (Exception ex)
+                if (constantsExist)
                 {
-                    Console.WriteLine($"✗ Критическая ошибка: {ex.Message}");
-                    if (!_isDisposed)
+                    // ⚡ DB/DDL-проверки — вне UI-потока
+                    await Task.Run(async () => await check_add_field());
+                    await Task.Run(async () => await OrdersManager.UpdateWaitingOrdersDateAsync());
+
+                    // Предзагрузка инвентаря — с паузой 1.5 с, чтобы не конкурировать
+                    // с первичной загрузкой списка чеков за соединения/процессор
+                    _ = PreloadInventoryAfterDelayAsync();
+
+                    await Task.Run(async () => await UpdateUnloadingPeriod());
+
+                    int intervalMinutes = await Task.Run(async () => await MainStaticClass.GetUnloadingInterval());
+                    if (intervalMinutes > 0)
                     {
-                        await Task.Delay(150);
+                        _unloadingTimer.Interval = TimeSpan.FromMinutes(intervalMinutes);
+                        _unloadingTimer.Start();
+                        Console.WriteLine($"✓ Таймер выгрузки запущен с интервалом {intervalMinutes} минут");
+                    }
+
+                    // Бывший Шаг 8 конвейера: фоновая синхронизация времени
+                    if (intervalMinutes != 0)
+                    {
+                        StartBackgroundTimeSync();
+                    }
+
+                    if (MainStaticClass.CashDeskNumber != 9)
+                    {
+                        // ФН, дата/время, система налогообложения, версия ФН.
+                        // false = фатальная ошибка (налогообложение/версия ФН) — окно закрывается.
+                        if (!await CheckFiscalEquipmentAsync()) return;
+
+                        // Фоновые загрузки (как раньше, fire-and-forget) — целиком вне UI-потока
+                        _ = Task.Run(async () => await UploadPhoneClients());
+                        _ = Task.Run(async () => await loadBonusClients());
+
+                        if (string.IsNullOrEmpty(MainStaticClass.CDN_Token))
+                        {
+                            if (_isDisposed) return;
+                            await Task.Delay(150);
+                            await ShowSafeMessage("В этой кассе не заполнен CDN токен!\r\nПРОДАЖА МАРКИРОВАННОГО ТОВАРА ОГРАНИЧЕНА!", "Проверка cdn токена", MessageBoxButton.OK, MessageBoxType.Error);
+                        }
+                        else
+                        {
+                            _ = LoadCdnWithStartAsync(_lifetimeCts.Token);
+                        }
+
+                        // ⚡ Инициализация фискальной печати и проверка СНО — обращения к ФН,
+                        // выполняем вне UI-потока, чтобы не подвешивать окно списка.
+                        if (await Task.Run(async () => await MainStaticClass.PrintingUsingLibraries(this)) == 1)
+                        {
+                            PrintingUsingLibraries printingUsingLibraries = new PrintingUsingLibraries();
+                            await Task.Run(async () => await printingUsingLibraries.CheckTaxationTypes(this));
+                        }
+                    }
+
+                    _ = CheckFilesAndFolders();
+                    Console.WriteLine("✓ ВСЕ ПРОВЕРКИ УСПЕШНО ВЫПОЛНЕНЫ");
+                }
+                else
+                {
+                    if (_isDisposed) return;
+                    await Task.Delay(150);
+                    await ShowSafeMessage("В этой бд нет таблицы constatnts, необходимо создать таблицы бд", "Проверка наличия таблицы", MessageBoxButton.OK, MessageBoxType.Error);
+                }
+
+                // Чистка старых логов (в оригинале — синхронно на UI-потоке; теперь в фоне)
+                await Task.Run(() => MainStaticClass.delete_all_events_in_log(MainStaticClass.GetMinDateWorkLogs));
+
+                UpdateMenuVisibility(MainStaticClass.Code_right_of_user);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"✗ Критическая ошибка: {ex.Message}");
+                if (!_isDisposed)
+                {
+                    await Task.Delay(150);
+                    await Dispatcher.UIThread.InvokeAsync(async () =>
+                    {
                         await ShowSafeMessage($"✗ Критическая ошибка: {ex.Message}", "Старт программы", MessageBoxButton.OK, MessageBoxType.Error);
                         this.Close();
-                    }
+                    });
                 }
-
-                MainStaticClass.delete_all_events_in_log(MainStaticClass.GetMinDateWorkLogs);
             }
-            else
+            finally
             {
-                this.Close();
-            }
+                // ⚡ Стартовые проверки завершены в ЛЮБОМ исходе — разрешаем кассиру
+                // создавать чеки (ProcessInsertKey дожидается этого сигнала перед обращением к ФН).
+                SignalFiscalInitDone();
 
-            if (await MainStaticClass.GetUnloadingInterval() != 0)
-            {
-                _ = InitializeTimeSyncAsync(_lifetimeCts.Token).ContinueWith(t =>
-                {
-                    if (t.IsFaulted) Console.WriteLine($"[TimeSync] Критическая ошибка: {t.Exception?.Message}");
-                });
+                sw.Stop();
+                Console.WriteLine($"[FAST-START] Фоновые проверки после входа завершены за {sw.Elapsed.TotalSeconds:F1} с");
             }
         }
 
-        
+        /// <summary>
+        /// Отложенная предзагрузка инвентаря (DictionaryProductData / DictionaryPriceGiftAction).
+        /// Запускается с UI-потока после паузы, чтобы список чеков успел загрузиться первым.
+        /// </summary>
+        private async Task PreloadInventoryAfterDelayAsync()
+        {
+            try
+            {
+                await Task.Delay(1500); // продолжение вернётся на UI-поток
+                if (_isDisposed) return;
+                // ⚡ Словарь товаров наполняем целиком в фоне: продолжение после Task.Delay
+                // возвращается на UI-поток, и синхронная "шапка" метода иначе выполнялась бы там.
+                _ = Task.Run(async () => await InventoryManager.FillDictionaryProductDataAsync(this));
+                _ = Task.Run(() => InventoryManager.DictionaryPriceGiftAction);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[FAST-START] Предзагрузка инвентаря: {ex.Message}");
+            }
+        }
 
+        // ⚡ ШЛЮЗ ФИСКАЛЬНОГО УСТРОЙСТВА ================================
+        // Стартовые проверки ФН теперь идут в фоне ПОСЛЕ того, как список чеков уже виден.
+        // Поэтому: (а) каждое обращение к ФН выполняется в Task.Run — медленный/отсутствующий
+        // ФН не занимает UI-поток и интерфейс остаётся живым; (б) все обращения к ФН
+        // сериализуются шлюзом FiscalDeviceGate, чтобы кассир не обратился к устройству
+        // параллельно со стартовыми проверками (ProcessInsertKey ждёт SignalFiscalInitDone).
+        public static readonly SemaphoreSlim FiscalDeviceGate = new SemaphoreSlim(1, 1);
 
-        //        /// <summary>
-        //        /// Исправление старого типа колонки 'action_num_doc'
-        //        /// </summary>
-        //        private async Task<bool> check_correct_type_column()
-        //        {
-        //            bool update = false;
-        //#if DEBUG
-        //            if (System.Diagnostics.Debugger.IsAttached)
-        //            {
-        //                System.Diagnostics.Debugger.Break();
-        //            }
-        //#endif
+        private static readonly TaskCompletionSource<bool> _fiscalInitTcs =
+            new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        //            // 1. Используем using для гарантированного закрытия соединения
-        //            using (NpgsqlConnection conn = MainStaticClass.NpgsqlConn())
-        //            {
-        //                try
-        //                {
-        //                    await conn.OpenAsync();
-        //                }
-        //                catch (InvalidOperationException) { /* Игнорируем, если уже открыто */ }
+        /// <summary>Резолвится, когда стартовые проверки ФН завершены (в любом исходе).</summary>
+        public static Task<bool> WaitForFiscalInitAsync() => _fiscalInitTcs.Task;
 
-        //                try
-        //                {
-        //                    // 2. Транзакция убрана, так как это только чтение (SELECT)
-        //                    string query = "SELECT data_type FROM information_schema.columns WHERE table_name = 'checks_header' AND column_name = 'comment'";
+        private static void SignalFiscalInitDone() => _fiscalInitTcs.TrySetResult(true);
 
-        //                    using (NpgsqlCommand command = new NpgsqlCommand(query, conn))
-        //                    {
-        //                        // 3. ExecuteScalar быстрее и проще, если нужно получить одно значение (тип данных)
-        //                        // Если вернется null, значит колонки нет (но по логике проверяем тип)
-        //                        var result = await command.ExecuteScalarAsync();
+        /// <summary>
+        /// Проверки кассового оборудования (вызывается только когда CashDeskNumber != 9):
+        /// статус смены ФН, дата/время ФН, система налогообложения, версия ФН.
+        /// Возвращает false при фатальной проблеме — окно закрывается.
+        /// Сами обращения к ФН выполняются в Task.Run и под шлюзом FiscalDeviceGate.
+        /// </summary>
+        private async Task<bool> CheckFiscalEquipmentAsync()
+        {
+            PrintingUsingLibraries printing = new PrintingUsingLibraries();
 
-        //                        if (result != null && result.ToString() != "varchar(100)")
-        //                        {
-        //                            update = true;
-        //                        }
-        //                    }
-        //                }
-        //                catch (Exception ex)
-        //                {
-        //                    Console.WriteLine($"Ошибка при чтении типа колонки: {ex.Message}");
-        //                    return false;
-        //                }
-        //            }
-        //            // Соединение закрыто здесь
+            await FiscalDeviceGate.WaitAsync();
+            try
+            {
+                if (MainStaticClass.Use_Fiscall_Print)
+                {
+                    printing = new PrintingUsingLibraries();
+                    // ⚡ Статус смены — обращение к ФН, выполняем вне UI-потока
+                    await Task.Run(async () => await printing.getShiftStatus(this));
+                }
 
-        //            // 4. Обновление запускаем ТОЛЬКО если чтение завершено и соединение освобождено
-        //            if (update)
-        //            {
-        //                SettingConnect sc = new SettingConnect();
-        //                await sc.AddField_Click(this);
-        //                this.Close();
-        //                return true;
-        //            }
+                // Проверка времени с ФН. В оригинале — fire-and-forget без await; здесь ждём
+                // завершения, чтобы обращения к ФН шли строго по очереди (под шлюзом).
+                await Task.Run(async () => await MainStaticClass.validate_date_time_with_fn(3, this));
 
-        //            return false;
-        //        }
+                if (MainStaticClass.SystemTaxation == 0)
+                {
+                    if (_isDisposed) return false;
 
+                    // Даем UI потоку закончить отрисовку после окна логина
+                    await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+
+                    await ShowSafeMessage(
+                        "У вас не заполнена система налогообложения!\r\nСоздание и печать чеков невозможна!\r\nОБРАЩАЙТЕСЬ В БУХГАЛТЕРИЮ!",
+                        "Проверка системы налогообложения",
+                        MessageBoxButton.OK,
+                        MessageBoxType.Error);
+
+                    // ⚠️ ОШИБКА ФАТАЛЬНАЯ - дальше идти нельзя, закрываем кассу!
+                    this.Close();
+                    return false;
+                }
+
+                bool restart = false, error = false;
+                // ⚡ Версия ФН — синхронное обращение к устройству, теперь вне UI-потока
+                await Task.Run(() => MainStaticClass.check_version_fn(ref restart, ref error));
+                if (!error && restart)
+                {
+                    if (_isDisposed) return false;
+                    await Task.Delay(250);
+                    await ShowSafeMessage("У вас неверно была установлена версия ФН, необходим перезапуск программы", "Проверка версии ФН", MessageBoxButton.OK, MessageBoxType.Error);
+                    this.Close();
+                    return false;
+                }
+            }
+            finally
+            {
+                FiscalDeviceGate.Release();
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Шаг 8. Фоновая синхронизация времени (запускается и забывается, ошибки наблюдаются).
+        /// </summary>
+        private void StartBackgroundTimeSync()
+        {
+            _ = InitializeTimeSyncAsync(_lifetimeCts.Token).ContinueWith(t =>
+            {
+                if (t.IsFaulted) Console.WriteLine($"[TimeSync] Критическая ошибка: {t.Exception?.Message}");
+            });
+        }
 
         /// <summary>
         /// Проверяет, что колонка "comment" в таблице "checks_header" имеет тип varchar(50).
@@ -960,7 +1078,7 @@ namespace Cash8Avalon
         /// </summary>
         private async Task<bool> check_correct_type_column()
         {
-            const string targetSchema = "public";          
+            const string targetSchema = "public";
             const string targetTable = "checks_header";
             const string targetColumn = "comment";
             const string expectedType = "character varying";
@@ -968,7 +1086,7 @@ namespace Cash8Avalon
 
             using (NpgsqlConnection conn = MainStaticClass.NpgsqlConn())
             {
-                await conn.OpenAsync();   
+                await conn.OpenAsync();
 
                 string query = @"
             SELECT data_type, character_maximum_length
@@ -1000,15 +1118,17 @@ namespace Cash8Avalon
                         int? currentLength = reader.IsDBNull(1) ? null : reader.GetInt32(1);
 
                         bool isCorrect = (currentType == expectedType && currentLength == expectedMaxLength);
-                        
+
                         if (!isCorrect)
                         {
-                            SettingConnect sc = new SettingConnect();
-                            await sc.AddField_Click(this);
-                            this.Close();
-                            return true; // ✅ Была ошибка, вызвали Close, возвращаем true
+                            //SettingConnect sc = new SettingConnect();
+                            //await sc.AddField_Click(this);
+                            //this.Close();
+                            //return true; // ✅ Была ошибка, вызвали Close, возвращаем true
+                            await RunMigrationsAndCloseAsync();
+                            return true;
                         }
-                        
+
                         return false; // ✅ Все нормально, возвращаем false
                     }
                 }
@@ -1031,52 +1151,175 @@ namespace Cash8Avalon
 
                         if (result == null || !Convert.ToBoolean(result))
                         {
-                            SettingConnect sc = new SettingConnect();
-                            await sc.AddField_Click(this);
-                            this.Close();
-                            return true; // ✅ Вызвали Close, возвращаем true
+                            //SettingConnect sc = new SettingConnect();
+                            //await sc.AddField_Click(this);
+                            //this.Close();
+                            //return true; // ✅ Вызвали Close, возвращаем true
+                            await RunMigrationsAndCloseAsync();
+                            return true;
                         }
                     }
                 }
                 catch (Exception ex)
                 {
-                    await Dispatcher.UIThread.InvokeAsync(() =>
-                        MessageBox.Show(ex.Message, "check_exists_column", this));
+                    //await Dispatcher.UIThread.InvokeAsync(() =>
+                        await MessageBox.Show(ex.Message, "check_exists_column", this);
                 }
             }
             return false; // ✅ Все нормально, возвращаем false
         }
+
+
+        /// <summary>
+        /// Выполняет async-работу на UI-потоке и дожидается её ПОЛНОГО завершения.
+        /// Можно вызывать из любого потока (в т.ч. из Task.Run).
+        /// Простой InvokeAsync здесь не годится: внутри делегата есть await,
+        /// и InvokeAsync вернулся бы раньше, чем работа закончится.
+        /// </summary>
+        private static async Task RunOnUiAsync(Func<Task> uiWork)
+        {
+            var finished = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            Dispatcher.UIThread.Post(async () =>
+            {
+                try
+                {
+                    await uiWork();
+                    finished.SetResult(null);
+                }
+                catch (Exception ex)
+                {
+                    finished.SetException(ex);
+                }
+            }, DispatcherPriority.Normal);
+
+            await finished.Task;
+        }
+
+        /// <summary>
+        /// Запускает миграции (SettingConnect.AddField_Click) и закрывает главное окно.
+        /// Вызывается из фоновых проверок, поэтому всё делается через RunOnUiAsync.
+        /// После Close() сработает MainWindow_Closed → Environment.Exit(0), как и раньше.
+        /// </summary>
+        private async Task RunMigrationsAndCloseAsync()
+        {
+            await RunOnUiAsync(async () =>
+            {
+                if (_isDisposed) return;
+                SettingConnect sc = new SettingConnect();
+                await sc.AddField_Click(this); // список queries + append_column
+                this.Close();
+            });
+        }
+
+        //private async Task<bool> check_exists_table()
+        //{
+        //    using (var conn = MainStaticClass.NpgsqlConn())
+        //    {
+        //        try
+        //        {
+        //            await conn.OpenAsync();
+        //            string query = "SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'client_usage');";
+
+        //            using (var command = new NpgsqlCommand(query, conn))
+        //            {
+        //                var result = await command.ExecuteScalarAsync();
+
+        //                if (result == null || !Convert.ToBoolean(result))
+        //                {
+        //                    SettingConnect sc = new SettingConnect();
+        //                    await sc.AddField_Click(this);
+        //                    this.Close();
+        //                    return true; // ✅ Вызвали Close, возвращаем true
+        //                }
+        //            }
+        //        }
+        //        catch (Exception ex)
+        //        {
+        //            //await Dispatcher.UIThread.InvokeAsync(() =>
+        //                MessageBox.Show(ex.Message, "check_exists_table", this);
+
+        //        }
+        //    }
+        //    return false; // ✅ Все нормально, возвращаем false
+        //}
+
         private async Task<bool> check_exists_table()
         {
+            bool tableExists;
             using (var conn = MainStaticClass.NpgsqlConn())
             {
                 try
                 {
                     await conn.OpenAsync();
-                    string query = "SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'open_close_shop');";
-
+                    const string query = "SELECT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='client_usage');";
                     using (var command = new NpgsqlCommand(query, conn))
                     {
                         var result = await command.ExecuteScalarAsync();
-
-                        if (result == null || !Convert.ToBoolean(result))
-                        {
-                            SettingConnect sc = new SettingConnect();
-                            await sc.AddField_Click(this);
-                            this.Close();
-                            return true; // ✅ Вызвали Close, возвращаем true
-                        }
+                        tableExists = (result != null && Convert.ToBoolean(result));
                     }
                 }
                 catch (Exception ex)
                 {
-                    await Dispatcher.UIThread.InvokeAsync(() =>
-                        MessageBox.Show(ex.Message, "check_exists_table", this));
+                    string msg = ex.Message;
+                    await Dispatcher.UIThread.InvokeAsync(() => MessageBox.Show(msg, "check_exists_table", this));
+                    return false;
                 }
             }
-            return false; // ✅ Все нормально, возвращаем false
+
+            // Таблица есть — реструктуризация не нужна.
+            if (tableExists) return false;
+
+            RestructureWindow? waitWindow = null;
+            SettingConnect? sc = null;
+            try
+            {
+                // 1) Окно со спиннером открываем строго на UI-потоке.
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    waitWindow = new RestructureWindow();
+                    waitWindow.Show();
+                    sc = new SettingConnect();
+                });
+
+                // Отчёт о ходе: приходит из фонового потока — передаём на UI-поток.
+                var progress = new Action<int, int>((done, total) =>
+                {
+                    string text = "Выполняется запрос " + done.ToString() + " из " + total.ToString() + "…";
+                    Dispatcher.UIThread.Post(() =>
+                    {
+                        if (waitWindow != null) waitWindow.SetStatus(text);
+                    });
+                });
+
+                // 2) Миграции: внутри AddField_Click SQL выполняется в Task.Run (фоновый поток),
+                //    поэтому спиннер крутится и интерфейс не залипает. silent=true — без лишних окон.
+                await sc!.AddField_Click(null, progress, true);
+            }
+            catch (Exception ex)
+            {
+                string msg = ex.Message;
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    if (waitWindow != null) waitWindow.ForceClose();
+                    MessageBox.Show("Ошибка реструктуризации базы данных:\n" + msg, "Реструктуризация", this);
+                    this.Close();
+                });
+                return true;
+            }
+
+            // 3) Успех: убираем спиннер, показываем итог, после ОК программа штатно закрывается.
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (waitWindow != null) waitWindow.ForceClose();
+                MessageBox.Show("Реструктуризация базы данных успешно завершена.\n" +
+                                "Программа будет закрыта.", "Реструктуризация завершена", this);
+                this.Close();
+            });
+
+            return true;
         }
-        
+
         ///// <summary>
         ///// Исправление старого типа автор в колонке и проверка наличия таблиц/колонок
         ///// </summary>
@@ -1392,7 +1635,7 @@ namespace Cash8Avalon
             }
             catch (OperationCanceledException)
             {
-                MainStaticClass.WriteRecordErrorLog("GetUsers: операция отменена.", "GetUsers", 0, MainStaticClass.CashDeskNumber,"Синхрон пользователей");
+                MainStaticClass.WriteRecordErrorLog("GetUsers: операция отменена.", "GetUsers", 0, MainStaticClass.CashDeskNumber, "Синхрон пользователей");
                 Console.WriteLine("GetUsers: операция отменена.");
                 return false; // Отмена - это не ошибка, но и не успех
             }
@@ -1578,39 +1821,39 @@ namespace Cash8Avalon
                             // Можно добавить пометку об ошибке прямо в текст
                             progress?.Report("Этап 1 из 5: Ошибка отправки чеков");
                         }
-// #if DEBUG
-//                         if (System.Diagnostics.Debugger.IsAttached)
-//                         {
-//                             System.Diagnostics.Debugger.Break();
-//                         }
-// #endif
+                        // #if DEBUG
+                        //                         if (System.Diagnostics.Debugger.IsAttached)
+                        //                         {
+                        //                             System.Diagnostics.Debugger.Break();
+                        //                         }
+                        // #endif
                         progress?.Report("Этап 2 из 5: Отправка удалений...");
                         try { ct.ThrowIfCancellationRequested(); await UploadDeletedItems(); Console.WriteLine("✓ Удаленные элементы отправлены"); }
                         catch (Exception ex) { MainStaticClass.WriteRecordErrorLog(ex, 0, MainStaticClass.CashDeskNumber, "Ошибка отправки удаленных элементов"); Console.WriteLine($"✗ Удаленные: {ex.Message}"); progress?.Report("Этап 2 из 5: Ошибка удалений"); }
-// #if DEBUG
-//                         if (System.Diagnostics.Debugger.IsAttached)
-//                         {
-//                             System.Diagnostics.Debugger.Break();
-//                         }
-// #endif
+                        // #if DEBUG
+                        //                         if (System.Diagnostics.Debugger.IsAttached)
+                        //                         {
+                        //                             System.Diagnostics.Debugger.Break();
+                        //                         }
+                        // #endif
                         progress?.Report("Этап 3 из 5: Отправка марок (CDN)...");
                         //try { ct.ThrowIfCancellationRequested(); await send_cdn_logs(); Console.WriteLine("✓ CDN логи отправлены"); }
                         //catch (Exception ex) { MainStaticClass.WriteRecordErrorLog(ex, 0, MainStaticClass.CashDeskNumber, "Ошибка отправки CDN логов"); Console.WriteLine($"✗ CDN: {ex.Message}"); progress?.Report("Этап 3 из 5: Ошибка CDN"); }
-// #if DEBUG
-//                         if (System.Diagnostics.Debugger.IsAttached)
-//                         {
-//                             System.Diagnostics.Debugger.Break();
-//                         }
-// #endif
+                        // #if DEBUG
+                        //                         if (System.Diagnostics.Debugger.IsAttached)
+                        //                         {
+                        //                             System.Diagnostics.Debugger.Break();
+                        //                         }
+                        // #endif
                         progress?.Report("Этап 4 из 5: Отправка логов ошибок...");
                         try { ct.ThrowIfCancellationRequested(); await UploadErrorsLog(); Console.WriteLine("✓ Логи ошибок отправлены"); }
                         catch (Exception ex) { MainStaticClass.WriteRecordErrorLog(ex, 0, MainStaticClass.CashDeskNumber, "Ошибка отправки логов ошибок"); Console.WriteLine($"✗ Логи: {ex.Message}"); progress?.Report("Этап 4 из 5: Ошибка логов"); }
-// #if DEBUG
-//                         if (System.Diagnostics.Debugger.IsAttached)
-//                         {
-//                             System.Diagnostics.Debugger.Break();
-//                         }
-// #endif
+                        // #if DEBUG
+                        //                         if (System.Diagnostics.Debugger.IsAttached)
+                        //                         {
+                        //                             System.Diagnostics.Debugger.Break();
+                        //                         }
+                        // #endif
                         progress?.Report("Этап 5 из 5: Отправка данных о сменах...");
                         try { ct.ThrowIfCancellationRequested(); await sent_open_close_shop(); Console.WriteLine("✓ Данные о сменах отправлены"); }
                         catch (Exception ex) { MainStaticClass.WriteRecordErrorLog(ex, 0, MainStaticClass.CashDeskNumber, "Ошибка отправки данных о сменах"); Console.WriteLine($"✗ Смены: {ex.Message}"); progress?.Report("Этап 5 из 5: Ошибка смен"); }
@@ -1664,12 +1907,12 @@ namespace Cash8Avalon
 
         private async Task CheckCorectClients()
         {
-//#if DEBUG
-//            if (System.Diagnostics.Debugger.IsAttached)
-//            {
-//                System.Diagnostics.Debugger.Break();
-//            }
-//#endif
+            //#if DEBUG
+            //            if (System.Diagnostics.Debugger.IsAttached)
+            //            {
+            //                System.Diagnostics.Debugger.Break();
+            //            }
+            //#endif
 
             ClientsCompareResult compareResult = await CheckClientsCountSync();
 
@@ -1896,7 +2139,7 @@ namespace Cash8Avalon
                     //MessageBox.Show("Веб сервис недоступен");
                     return;
                 }
-                
+
                 DS ds = await ServiceLocator.DsAsync();
                 ds.Timeout = 20000;
 
@@ -1940,8 +2183,8 @@ namespace Cash8Avalon
                 HandleWebException(ex, "UploadPhoneClients");
             }
             catch (Exception ex)
-            {                
-                MainStaticClass.WriteRecordErrorLog(ex, 0, MainStaticClass.CashDeskNumber, "не удалось передать информацию о телефонах клиентов");                
+            {
+                MainStaticClass.WriteRecordErrorLog(ex, 0, MainStaticClass.CashDeskNumber, "не удалось передать информацию о телефонах клиентов");
             }
             finally
             {
@@ -2136,7 +2379,7 @@ namespace Cash8Avalon
             }
             catch (System.Net.WebException ex)
             {
-                HandleWebException(ex, "send_cdn_logs");                
+                HandleWebException(ex, "send_cdn_logs");
             }
             // 2. Ошибки PostgreSQL - кэш веб-сервиса НЕ трогаем
             catch (NpgsqlException ex)
@@ -2164,7 +2407,7 @@ namespace Cash8Avalon
                 ex.Status == System.Net.WebExceptionStatus.ConnectFailure)
             {
                 Console.WriteLine($"[WebService] {context}: Ошибка сети ({ex.Status}). Сброс кэша DNS...");
-                MainStaticClass.ResetDsCache();               
+                MainStaticClass.ResetDsCache();
             }
             else
             {
@@ -2259,7 +2502,7 @@ namespace Cash8Avalon
                 conn.Close();
             }
             catch (System.Net.WebException ex)
-            {                
+            {
                 MainStaticClass.WriteRecordErrorLog(ex, 0, MainStaticClass.CashDeskNumber, "UploadDeletedItems");
                 HandleWebException(ex, "UploadDeletedItems");
             }
@@ -2374,7 +2617,7 @@ namespace Cash8Avalon
                 await Task.Run(() => get_cdn_with_start(), linkedCts.Token);
             }
             catch (OperationCanceledException) { Console.WriteLine("Загрузка CDN отменена (таймаут или закрытие окна)."); }
-            catch (Exception ex) { await MessageBoxHelper.Show($"При загрузке CDN произошла ошибка: {ex.Message}","Загрузка CDN",this); }
+            catch (Exception ex) { await MessageBoxHelper.Show($"При загрузке CDN произошла ошибка: {ex.Message}", "Загрузка CDN", this); }
         }
 
         private async Task CheckFilesAndFolders()

@@ -6,375 +6,319 @@
         d:DesignWidth="800" d:DesignHeight="600"
         x:Class="Cash8Avalon.Cash_check"
         Title="Чек"
-        Width="800"
-        Height="600"
+        Width="800" Height="600"
         WindowStartupLocation="CenterScreen"
-        CanResize="False"
-        CanMaximize="False"
-        CanMinimize="False"
+        CanResize="False" CanMaximize="False" CanMinimize="False"
         SystemDecorations="None"
         SizeToContent="Manual"
+        FontFamily="Segoe UI" FontSize="13"
         Background="Transparent">
-    
-    <!-- Внешняя рамка окна -->
-    <Border BorderBrush="#FF007ACC" 
-            BorderThickness="3"
-            Background="White"
-            CornerRadius="0">
-        
-        <Grid>
-            <!-- Собственный заголовок окна -->
-            <Border Name="CustomTitleBar"
-                    Height="40"
-                    Background="#FF007ACC"
-                    VerticalAlignment="Top"
-                    CornerRadius="0,0,0,0">
-                
-                <Grid>
-                    <!-- Название окна -->
-                    <TextBlock Text="Чек"
-                              x:Name="titleTextBlock" 
-                              Foreground="White"
-                              FontSize="14"
-                              FontWeight="Bold"
-                              VerticalAlignment="Center"
-                              Margin="15,0,0,0"/>
+
+    <Window.Styles>
+        <Style Selector="TextBlock.lbl">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="Foreground" Value="#5B6B7C"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#DFE5EC"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="10"/>
+            <Setter Property="BoxShadow" Value="0 1 4 0 #140F2340"/>
+        </Style>
+
+        <Style Selector="TextBox">
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="MinHeight" Value="32"/>
+        </Style>
+
+        <!-- Отключённые поля оплаты читаются как обычные значения -->
+        <Style Selector="TextBox:disabled">
+            <Setter Property="Foreground" Value="#16202C"/>
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="TextBox:disabled /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#DFE5EC"/>
+        </Style>
+
+        <!-- Вторичные кнопки -->
+        <Style Selector="Button">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="Foreground" Value="#16202C"/>
+            <Setter Property="BorderBrush" Value="#C9D3E0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="12,6"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="CornerRadius" Value="6"/>
+        </Style>
+        <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#F1F5FA"/>
+            <Setter Property="BorderBrush" Value="#9FB3C8"/>
+            <Setter Property="TextBlock.Foreground" Value="#16202C"/>
+        </Style>
+        <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#E4EBF3"/>
+            <Setter Property="TextBlock.Foreground" Value="#16202C"/>
+        </Style>
+        <Style Selector="Button:disabled">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#F4F5F7"/>
+            <Setter Property="BorderBrush" Value="#E3E6EB"/>
+            <Setter Property="TextBlock.Foreground" Value="#A6A6A6"/>
+        </Style>
+
+        <!-- Главная кнопка: ОПЛАТИТЬ (зелёная) -->
+        <Style Selector="Button.pay">
+            <Setter Property="Background" Value="#16A34A"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style Selector="Button.pay /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="CornerRadius" Value="8"/>
+        </Style>
+        <Style Selector="Button.pay:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#15803D"/>
+            <Setter Property="TextBlock.Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.pay:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#166534"/>
+            <Setter Property="TextBlock.Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.pay:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#F4F5F7"/>
+            <Setter Property="TextBlock.Foreground" Value="#A6A6A6"/>
+        </Style>
+
+        <!-- Вкладки -->
+        <Style Selector="TabControl TabItem">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="16,8"/>
+            <Setter Property="MinHeight" Value="40"/>
+        </Style>
+    </Window.Styles>
+
+    <Border BorderBrush="#C7D0DC" BorderThickness="1" Background="#EEF1F6">
+        <Grid RowDefinitions="Auto,*">
+
+            <!-- ===== ЗАГОЛОВОК: № чека, дата и кассир ===== -->
+            <Border Name="CustomTitleBar" Grid.Row="0" Height="40" Background="#0078D7">
+                <Grid ColumnDefinitions="*,Auto" Margin="14,0,10,0">
+                    <TextBlock x:Name="titleTextBlock"
+                               Grid.Column="0"
+                               Text="Чек"
+                               Foreground="White" FontSize="14" FontWeight="Bold"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="titleCashierTextBlock"
+                               Grid.Column="1"
+                               Text="" FontSize="12" Foreground="#CFE3F7"
+                               VerticalAlignment="Center" IsVisible="False"
+                               Margin="10,0,0,0" MaxWidth="220"
+                               TextTrimming="CharacterEllipsis"/>
                 </Grid>
             </Border>
-            
-            <!-- Основной контент (с отступом от заголовка) -->
-            <Grid Margin="0,40,0,0">
-                
-                <!-- Основной контейнер -->
-                <Grid Margin="10">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="80"/>
-                    </Grid.RowDefinitions>
-                    
-                    <!-- Верхняя панель с заголовком чека -->
-                    <Border Grid.Row="0" Margin="0,0,0,10">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="300">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <!-- Строка 0: Тип чека, Кассир, Email -->
-                                    <RowDefinition Height="40"/>
-                                    
-                                    <!-- Строка 1: Информация об оплате -->
-                                    <RowDefinition Height="Auto"/>
-                                    
-                                    <!-- Строка 2: Последний товар -->
-                                    <RowDefinition Height="Auto"/>
-                                    
-                                    <!-- Строка 3: Клиент, ИНН и Поиск товара -->
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                
-                                <!-- Строка 1: Тип чека и информация + Кассир + Email/телефон -->
-                                <Grid Grid.Row="0" Margin="0,0,0,5" VerticalAlignment="Center">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
 
-                                    <TextBlock Grid.Column="0" Text="Тип чека:" VerticalAlignment="Center"/>
-                                    
-                                    <ComboBox Grid.Column="1" Name="check_type" VerticalAlignment="Center" 
-                                              VerticalContentAlignment="Center" Width="110" HorizontalAlignment="Left" 
-                                              Margin="5,0,0,0"/>
+            <!-- ===== КОНТЕНТ ===== -->
+            <Grid Grid.Row="1" Margin="12,10,12,10"
+                  RowDefinitions="Auto,Auto,Auto,*,Auto">
 
-                                    <TextBox Grid.Column="2" Name="txtB_num_sales" IsVisible="False" 
-                                             VerticalAlignment="Center" VerticalContentAlignment="Center" 
-                                             HorizontalAlignment="Left" Margin="5,0,0,0" Width="120" 
-                                             MaxLength="20" HorizontalContentAlignment="Right"
-                                             ToolTip.Tip="Введите номер продажи для возврата"/>
+                <!-- ===== РЯД 0: две карточки ===== -->
+                <Grid Grid.Row="0" ColumnDefinitions="*,12,*">
 
-                                    <Button Grid.Column="3" Name="btn_fill_on_sales" VerticalAlignment="Center"
-                                            VerticalContentAlignment="Center" HorizontalAlignment="Left"
-                                            IsVisible="False" Margin="10,0,0,0" MinWidth="150" Height="32" 
-                                            Padding="10,5">
-                                        Заполнить по продаже
-                                    </Button>
-
-                                    <TextBox Grid.Column="4" Name="num_cash" IsReadOnly="True" 
-                                             Text="" VerticalAlignment="Center"
-                                             VerticalContentAlignment="Center" Margin="10,0"
-                                             MinWidth="40" HorizontalAlignment="Left"/>
-
-                                    <TextBox Grid.Column="5" Name="date_time_start" IsReadOnly="True" 
-                                             VerticalAlignment="Center" VerticalContentAlignment="Center" 
-                                             MinWidth="100" Margin="10,0"/>
-
-                                    <TextBlock Grid.Column="6" Text="Кассир:" VerticalAlignment="Center"/>
-                                    <TextBox Grid.Column="7" Name="user" VerticalAlignment="Center"
-                                             IsReadOnly="True" 
-                                             VerticalContentAlignment="Center" Margin="5,0"/>
-
-                                    <!-- Email / телефон -->
-                                    <TextBlock Grid.Column="8" Text="Email / телефон:(Отпр.клиенту)" 
-                                               VerticalAlignment="Center" Margin="10,0,0,0" FontSize="11"/> 
-                                    <TextBox Grid.Column="9" Name="txtB_email_telephone" x:FieldModifier="public"
-                                             VerticalAlignment="Center" Margin="5,0"/>
-                                </Grid>
-                                
-                                <!-- Строка 2: Информация об оплате (обернута в Border) -->
-                                <Border x:Name="PaymentInfoRow" Grid.Row="1" IsVisible="False" Margin="0,5,0,5">
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        
-                                        <TextBlock Grid.Column="0" Text="Сертификаты:" VerticalAlignment="Center"/>
-                                        <TextBox Grid.Column="1" Name="txtB_sertificate_money" IsEnabled="False"
-                                                Margin="5,0,0,0" VerticalAlignment="Center"
-                                                BorderBrush="LightGray" BorderThickness="1"
-                                                Background="White" Foreground="Black"
-                                                Padding="3,2" TextAlignment="Right"
-                                                VerticalContentAlignment="Center"/>
-
-                                        <TextBlock Grid.Column="2" Text="Карта:" VerticalAlignment="Center" 
-                                                  Margin="10,0,0,0"/>
-                                        <TextBox Grid.Column="3" Name="txtB_non_cash_money" IsEnabled="False" 
-                                                Margin="5,0,0,0" VerticalAlignment="Center"
-                                                BorderBrush="LightGray" BorderThickness="1"
-                                                Background="White" Foreground="Black"
-                                                Padding="3,2" TextAlignment="Right"
-                                                VerticalContentAlignment="Center"/>
-
-                                        <TextBlock Grid.Column="4" Text="Наличные:" VerticalAlignment="Center" 
-                                                  Margin="10,0,0,0"/>
-                                        <TextBox Grid.Column="5" Name="txtB_cash_money" IsEnabled="False" 
-                                                Margin="5,0,0,0" VerticalAlignment="Center"
-                                                BorderBrush="LightGray" BorderThickness="1"
-                                                Background="White" Foreground="Black"
-                                                Padding="3,2" TextAlignment="Right"
-                                                VerticalContentAlignment="Center"/>
-
-                                        <TextBlock Grid.Column="6" Text="Бонусы:" VerticalAlignment="Center" 
-                                                  Margin="10,0,0,0"/>
-                                        <TextBox Grid.Column="7" Name="txtB_bonus_money" IsEnabled="False" 
-                                                Margin="5,0,0,0" VerticalAlignment="Center"
-                                                BorderBrush="LightGray" BorderThickness="1"
-                                                Background="White" Foreground="Black"
-                                                Padding="3,2" TextAlignment="Right"
-                                                VerticalContentAlignment="Center"/>
-
-                                        <TextBlock Grid.Column="8" Text="№ док:" VerticalAlignment="Center" 
-                                                  Margin="10,0,0,0"/>
-                                        <TextBox Grid.Column="9" Name="txtB_num_doc" IsEnabled="False" 
-                                                Margin="5,0,0,0" VerticalAlignment="Center"
-                                                BorderBrush="LightGray" BorderThickness="1"
-                                                Background="White" Foreground="Black"
-                                                Padding="3,2" TextAlignment="Right"
-                                                VerticalContentAlignment="Center"/>
-
-                                        <CheckBox Grid.Column="10" Name="checkBox_payment_by_sbp" Content="СБП" 
-                                                 IsEnabled="False" IsVisible="True" VerticalAlignment="Center" 
-                                                 Margin="10,0,0,0"/>
-                                    </Grid>
-                                </Border>
-                                
-                                <!-- Строка 3: Последний товар -->
-                                <TextBox Grid.Row="2" Name="last_tovar" IsReadOnly="True" 
-                                         Foreground="Blue" FontSize="26" MinHeight="60" Margin="0,5,0,5"/>
-                                
-                                <!-- Строка 4: Клиент, ИНН и Поиск товара -->
-                                <Grid Grid.Row="3" Margin="0,5,0,5">
-                                    <Grid.ColumnDefinitions>
-                                        <!-- Клиент: -->
-                                        <ColumnDefinition Width="Auto"/>
-                                        <!-- Поле клиента -->
-                                        <ColumnDefinition Width="150"/>
-                                        <!-- ИНН: -->
-                                        <ColumnDefinition Width="Auto"/>
-                                        <!-- Поле ИНН -->
-                                        <ColumnDefinition Width="Auto"/>
-                                        <!-- Кнопка "==>" -->
-                                        <ColumnDefinition Width="Auto"/>
-                                        <!-- Поле наименования -->
-                                        <ColumnDefinition Width="Auto"/>
-                                        <!-- Код/ШК/Код Марк.: -->
-                                        <ColumnDefinition Width="Auto"/>
-                                        <!-- Поле поиска товара -->
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-
-                                    <!-- Клиент -->
-                                    <TextBlock Grid.Column="0" Text="Клиент: (F6)" VerticalAlignment="Center"/>
-                                    <TextBox Grid.Column="1" Name="client" IsReadOnly="True" 
-                                             VerticalAlignment="Center" Margin="10,0"/>
-                                    
-                                    <!-- ИНН -->
-                                    <TextBlock Grid.Column="2" Text="ИНН:" 
-                                               IsVisible="False"
-                                               VerticalAlignment="Center" Margin="10,0,0,0"/>
-                                    <TextBox Grid.Column="3" Name="txtB_inn" MaxLength="12" 
-                                             IsVisible="False"
-                                             VerticalAlignment="Center" Margin="5,0"/>
-                                    
-                                    <!-- Кнопка поиска по ИНН -->
-                                    <Button Grid.Column="4" Name="btn_get_name" Content="==>" 
-                                           IsVisible="False"
-                                           VerticalAlignment="Center" Margin="5,0"
-                                           Width="40" Height="30"/>
-                                    
-                                    <!-- Наименование -->
-                                    <TextBox Grid.Column="5" Name="txtB_name" MaxLength="250"                                              
-                                             IsVisible="False"
-                                             VerticalAlignment="Center" Margin="5,0"/>
-
-                                    <!-- Поиск товара -->
-                                    <TextBlock Grid.Column="6" Text="Код/ШК/Код Марк.: (F7)" 
-                                              VerticalAlignment="Center" FontSize="14" Margin="10,0,0,0"/>
-                                    <TextBox Grid.Column="7" Name="txtB_search_product" 
-                                            VerticalAlignment="Center" Margin="5,0" FontSize="14"/>
-                                </Grid>
+                    <!-- Параметры чека: тип, №, клиент в одну строку -->
+                    <Border Grid.Column="0" Classes="card">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="100,8,50,8,*">
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Classes="lbl" Text="Тип чека"/>
+                                    <ComboBox Name="check_type" HorizontalAlignment="Stretch"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Classes="lbl" Text="№"/>
+                                    <TextBox Name="num_cash" IsReadOnly="True"
+                                             HorizontalContentAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Classes="lbl" Text="Клиент (F6)"/>
+                                    <TextBox Name="client" IsReadOnly="True"/>
+                                </StackPanel>
                             </Grid>
-                        </ScrollViewer>
-                    </Border>
-                    
-                    <!-- Основная область: Таблица товаров/сертификатов -->
-                    <Border Grid.Row="1" BorderBrush="BlueViolet" BorderThickness="2" Background="White"
-                            Margin="0,10" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
-                        <TabControl x:Name="MainTabControl">
-                            <TabItem x:Name="tabProducts" Header="Товары"/>
-                            <TabItem x:Name="tabCertificates" Header="Сертификаты"/>                
-                        </TabControl>
-                    </Border>
-                    
-                    <!-- Нижняя панель с кнопками -->
-                    <Border Grid.Row="2" Margin="0,10,0,0">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <!-- Группа "Комментарий:" -->
-                                <ColumnDefinition Width="Auto"/>
-                                
-                                <!-- Чекбоксы вертикально -->
-                                <ColumnDefinition Width="Auto"/>
-                                
-                                <!-- Сумма -->
-                                <ColumnDefinition Width="Auto"/>
-                                
-                                <!-- Пустое пространство между суммой и кнопкой -->
-                                <ColumnDefinition Width="*"/>
-                                
-                                <!-- Кнопка оплаты (прижата вправо) -->
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            
-                            <!-- Группа "Комментарий:" -->
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" 
-                                       VerticalAlignment="Center">
-                                <TextBlock Text="Комментарий:" VerticalAlignment="Center"/>
-                                <TextBox Name="comment" MaxLength="50" 
-                                        VerticalAlignment="Center" Margin="2,0,0,0" 
-                                        Width="190"/>
-                            </StackPanel>
-                            
-                            <!-- Чекбоксы вертикально -->
-                            <Grid Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                
-                                <CheckBox Grid.Row="0" Name="checkBox_to_print_repeatedly" 
-                                         Content="Печатать повторно" IsEnabled="False" 
-                                         IsVisible="True" Margin="0,0,0,3" FontSize="11"/>
-                                
-                                <CheckBox Grid.Row="1" Name="checkBox_to_print_repeatedly_p" 
-                                         Content="Печатать маркировку" IsEnabled="False" 
-                                         IsVisible="True" Margin="0,0,0,3" FontSize="11"/>
-                                
-                                <CheckBox Grid.Row="2" Name="checkBox_print_check" 
-                                         Content="Печатать чек" FontSize="11" IsVisible="False"/>
+
+                            <!-- Скрытые поля-бэкинг для code-behind: в заголовке их видит пользователь,
+                                 но логика (OnLoaded / UpdateWindowTitle / write_new_document) обращается к ним -->
+                            <TextBox Name="date_time_start" IsVisible="False"/>
+                            <TextBox Name="user"            IsVisible="False"/>
+
+                            <!-- Видны только в режиме возврата -->
+                            <Grid ColumnDefinitions="*,8,Auto">
+                                <TextBox Grid.Column="0" Name="txtB_num_sales" IsVisible="False"
+                                         MaxLength="20" HorizontalContentAlignment="Right"
+                                         Watermark="№ продажи" VerticalAlignment="Bottom"
+                                         ToolTip.Tip="Введите номер продажи для возврата"/>
+                                <Button Grid.Column="2" Name="btn_fill_on_sales" IsVisible="False"
+                                        Content="Заполнить по продаже"
+                                        MinWidth="150" Height="32" VerticalAlignment="Bottom"/>
                             </Grid>
-                            
-                            <!-- Сумма -->
-                            <TextBox Grid.Column="2" Name="txtB_total_sum" IsReadOnly="True"
-                                    FontSize="14" FontWeight="Bold" Foreground="Blue"
-                                    MinWidth="120" Margin="0,0,10,0"
-                                    VerticalAlignment="Center" TextAlignment="Right"/>
-                            
-                            <!-- Кнопка оплаты (прижата вправо) -->
-                            <Button Grid.Column="4" Name="pay" 
-                                   Content="ОПЛАТИТЬ/ВЕРНУТЬ (F8)"
-                                   FontSize="14"
-                                   FontWeight="Bold"
-                                   Foreground="White"
-                                   Background="#FF2196F3"
-                                   BorderBrush="#1976D2"
-                                   BorderThickness="2"
-                                   HorizontalAlignment="Right"
-                                   VerticalAlignment="Center"
-                                   HorizontalContentAlignment="Center"
-                                   VerticalContentAlignment="Center"
-                                   Margin="0,0,10,0"
-                                   Height="45"
-                                   MinWidth="160"
-                                   Cursor="Hand"
-                                   CornerRadius="5"
-                                   Classes="primary">
-                                <Button.Styles>
-                                    <!-- Основной стиль -->
-                                    <Style Selector="Button.primary">
-                                        <Setter Property="Background" Value="#FF2196F3"/>
-                                        <Setter Property="BorderBrush" Value="#1976D2"/>
-                                        <Setter Property="Foreground" Value="White"/>
-                                    </Style>
-        
-                                    <!-- При наведении -->
-                                    <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
-                                        <Setter Property="Background" Value="#4CAF50"/>
-                                    </Style>
-        
-                                    <!-- При нажатии -->
-                                    <Style Selector="Button.primary:pressed /template/ ContentPresenter">
-                                        <Setter Property="Background" Value="#388E3C"/>
-                                    </Style>
-                                </Button.Styles>
-                            </Button>
-                        </Grid>
+                        </StackPanel>
                     </Border>
-                    
-                    <!-- Панель ввода количества (скрыта по умолчанию) -->
-                    <Border Name="panel1" Background="LightSalmon" IsVisible="False"
-                           HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Padding="20" Width="400" Height="150" Grid.RowSpan="3">
-                         <NumericUpDown Name="numericUpDown_enter_quantity"
-                                      Value="0"
-                                      Minimum="0"
-                                      Maximum="9999"
-                                      Increment="0.001"
-                                      FormatString="F3"
-                                      FontSize="24"
-                                      HorizontalAlignment="Center"
-                                      VerticalAlignment="Center"
-                                      Width="200"/>
+
+                    <!-- Поиск и email -->
+                    <Border Grid.Column="2" Classes="card">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="190,8,*">
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Classes="lbl" Text="Email / телефон (отправка клиенту)"/>
+                                    <TextBox Name="txtB_email_telephone" x:FieldModifier="public"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Classes="lbl" Text="Код / ШК / код маркировки (F7)"/>
+                                    <TextBox Name="txtB_search_product" FontSize="15" MinHeight="34"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Скрытый блок ИНН -->
+                            <Grid ColumnDefinitions="120,8,44,8,*">
+                                <TextBox Grid.Column="0" Name="txtB_inn" MaxLength="12"
+                                         IsVisible="False" Watermark="ИНН"
+                                         VerticalAlignment="Bottom"/>
+                                <Button Grid.Column="2" Name="btn_get_name" Content="==&gt;"
+                                        IsVisible="False" Height="32"
+                                        VerticalAlignment="Bottom"/>
+                                <TextBox Grid.Column="4" Name="txtB_name" MaxLength="250"
+                                         IsVisible="False" VerticalAlignment="Bottom"/>
+                            </Grid>
+                        </StackPanel>
                     </Border>
                 </Grid>
+
+                <!-- ===== РЯД 1: информация об оплате (скрыта по умолчанию) ===== -->
+                <Border x:Name="PaymentInfoRow" Grid.Row="1" IsVisible="False"
+                        Margin="0,10,0,0" Background="#F6F8FB"
+                        BorderBrush="#DFE5EC" BorderThickness="1"
+                        CornerRadius="8" Padding="10,8">
+                    <StackPanel Orientation="Horizontal" Spacing="14">
+                        <StackPanel>
+                            <TextBlock Classes="lbl" Text="Сертификаты"/>
+                            <TextBox Name="txtB_sertificate_money" IsEnabled="False"
+                                     MinWidth="80" TextAlignment="Right"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Classes="lbl" Text="Карта"/>
+                            <TextBox Name="txtB_non_cash_money" IsEnabled="False"
+                                     MinWidth="80" TextAlignment="Right"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Classes="lbl" Text="Наличные"/>
+                            <TextBox Name="txtB_cash_money" IsEnabled="False"
+                                     MinWidth="80" TextAlignment="Right"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Classes="lbl" Text="Бонусы"/>
+                            <TextBox Name="txtB_bonus_money" IsEnabled="False"
+                                     MinWidth="80" TextAlignment="Right"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Classes="lbl" Text="№ док."/>
+                            <TextBox Name="txtB_num_doc" IsEnabled="False"
+                                     MinWidth="80" TextAlignment="Right"/>
+                        </StackPanel>
+                        <CheckBox Name="checkBox_payment_by_sbp" Content="СБП"
+                                  IsEnabled="False" IsVisible="True"
+                                  VerticalAlignment="Bottom" Margin="0,0,0,6"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ===== РЯД 2: последняя позиция, крупно ===== -->
+                <Border x:Name="LastTovarBorder" Grid.Row="2" Margin="0,10,0,0"
+                        Background="#EAF3FE" BorderBrush="#CCE0F5" BorderThickness="1"
+                        CornerRadius="8" Padding="10,0">
+                    <TextBox Name="last_tovar" IsReadOnly="True"
+                              IsVisible="True"
+                             Background="Transparent" BorderThickness="0"
+                             FontSize="24" FontWeight="SemiBold" Foreground="#005A9E"
+                             MinHeight="54" VerticalContentAlignment="Center" Padding="4,0"/>
+                </Border>
+
+                <!-- ===== РЯД 3: таблица товаров / сертификатов ===== -->
+                <Border Grid.Row="3" Classes="card" Padding="6" Margin="0,10,0,0">
+                    <TabControl x:Name="MainTabControl">
+                        <TabItem x:Name="tabProducts" Header="Товары"/>
+                        <TabItem x:Name="tabCertificates" Header="Сертификаты"/>
+                    </TabControl>
+                </Border>
+
+                <!-- ===== РЯД 4: низ — комментарий слева, ИТОГО + ОПЛАТА справа ===== -->
+                <Grid Grid.Row="4" Margin="0,10,0,0" ColumnDefinitions="*,12,Auto">
+
+                    <Border Grid.Column="0" Classes="card">
+                        <Grid ColumnDefinitions="Auto,16,*" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Classes="lbl" Text="Комментарий"/>
+                                <TextBox Name="comment" MaxLength="50" Width="170"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Spacing="4" VerticalAlignment="Center">
+                                <CheckBox Name="checkBox_to_print_repeatedly"
+                                          Content="Печатать повторно" IsEnabled="False"
+                                          IsVisible="True" FontSize="11"/>
+                                <CheckBox Name="checkBox_to_print_repeatedly_p"
+                                          Content="Печатать маркировку" IsEnabled="False"
+                                          IsVisible="True" FontSize="11"/>
+                                <CheckBox Name="checkBox_print_check"
+                                          Content="Печатать чек" FontSize="11" IsVisible="False"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- ИТОГО + главная кнопка -->
+                    <Border Grid.Column="2" Classes="card" MinWidth="300">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="lbl" Text="ИТОГО К ОПЛАТЕ"/>
+                            <TextBox Name="txtB_total_sum" IsReadOnly="True"
+                                     Background="Transparent" BorderThickness="0"
+                                     FontSize="26" FontWeight="Bold" Foreground="#005A9E"
+                                     TextAlignment="Right" MinHeight="40" Padding="4,0"/>
+                            <Button Name="pay" Classes="pay"
+                                    Content="ОПЛАТИТЬ/ВЕРНУТЬ (F8)"
+                                    FontSize="14" Height="48"
+                                    HorizontalAlignment="Stretch"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <!-- ===== Оверлей ввода количества ===== -->
+                <Border Name="panel1" Grid.RowSpan="5" IsVisible="False"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Background="White" BorderBrush="#C7D0DC" BorderThickness="1"
+                        CornerRadius="10" Padding="20" Width="400" Height="150"
+                        BoxShadow="0 8 24 0 #400F2340">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="10">
+                        <TextBlock Text="Введите количество" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="#16202C" HorizontalAlignment="Center"/>
+                        <NumericUpDown Name="numericUpDown_enter_quantity"
+                                       Value="0" Minimum="0" Maximum="9999"
+                                       Increment="0.001" FormatString="F3"
+                                       FontSize="26" MinHeight="48" Width="220"
+                                       HorizontalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
             </Grid>
         </Grid>
     </Border>

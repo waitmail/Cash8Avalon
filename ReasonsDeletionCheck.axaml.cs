@@ -1,4 +1,4 @@
-using Avalonia;
+п»їusing Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Input;
@@ -22,7 +22,7 @@ namespace Cash8Avalon
             InitializeComponent();
             CheckControl();
 
-            // Для всех ОС используем Opened
+            // Р”Р»СЏ РІСЃРµС… РћРЎ РёСЃРїРѕР»СЊР·СѓРµРј Opened
             this.Opened += OnOpened;
         }
 
@@ -30,18 +30,18 @@ namespace Cash8Avalon
         {
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
             {
-                // Для Linux нужна особая последовательность
+                // Р”Р»СЏ Linux РЅСѓР¶РЅР° РѕСЃРѕР±Р°СЏ РїРѕСЃР»РµРґРѕРІР°С‚РµР»СЊРЅРѕСЃС‚СЊ
                 await Task.Delay(100);
                 this.Activate();
                 await Task.Delay(50);
                 _comboBoxReasons?.Focus();
                 _comboBoxReasons.IsDropDownOpen = true;
                 await Task.Delay(50);
-                _comboBoxReasons?.Focus(); // двойная попытка фокуса
+                _comboBoxReasons?.Focus(); // РґРІРѕР№РЅР°СЏ РїРѕРїС‹С‚РєР° С„РѕРєСѓСЃР°
             }
             else
             {
-                // Для Windows - как вы проверили
+                // Р”Р»СЏ Windows - РєР°Рє РІС‹ РїСЂРѕРІРµСЂРёР»Рё
                 _comboBoxReasons.IsDropDownOpen = true;
                 _comboBoxReasons?.Focus();
             }
@@ -69,7 +69,7 @@ namespace Cash8Avalon
                 UpdateSelectedReasonText();
                 _btn_ok.IsEnabled = true;
 
-                // Когда пользователь выбрал элемент, закрываем выпадающий список
+                // РљРѕРіРґР° РїРѕР»СЊР·РѕРІР°С‚РµР»СЊ РІС‹Р±СЂР°Р» СЌР»РµРјРµРЅС‚, Р·Р°РєСЂС‹РІР°РµРј РІС‹РїР°РґР°СЋС‰РёР№ СЃРїРёСЃРѕРє
                 _comboBoxReasons.IsDropDownOpen = false;
             }
         }
@@ -143,12 +143,12 @@ namespace Cash8Avalon
             if (_comboBoxReasons?.SelectedItem is ComboBoxItem selectedItem)
             {
                 Reason = selectedItem.Content?.ToString() ?? string.Empty;
-                _txtSelectedReason.Text = $"Причина: {Reason}";
+                _txtSelectedReason.Text = $"РџСЂРёС‡РёРЅР°: {Reason}";
                 _txtSelectedReason.Foreground = Avalonia.Media.Brushes.Green;
             }
             else
             {
-                _txtSelectedReason.Text = "Причина не выбрана";
+                _txtSelectedReason.Text = "РџСЂРёС‡РёРЅР° РЅРµ РІС‹Р±СЂР°РЅР°";
                 _txtSelectedReason.Foreground = Avalonia.Media.Brushes.Gray;
             }
         }

@@ -359,6 +359,25 @@
                                   VerticalAlignment="Center"/>
                     </Grid>
                 </Grid>
+
+                <!-- ★ ОВЕРЛЕЙ «ИДЁТ ОБРАБОТКА ОПЛАТЫ»: закрывает всю форму и блокирует мышь ★ -->
+                <Border x:Name="busy_overlay"
+                        Background="#E8FFFFFF"
+                        IsVisible="False">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="16">
+                        <ProgressBar IsIndeterminate="True" Width="300" Height="10"/>
+                        <TextBlock x:Name="busy_text"
+                                   Text="ЗАПИСЬ ЧЕКА. ПОЖАЛУЙСТА, ПОДОЖДИТЕ..."
+                                   FontSize="24" FontWeight="Bold"
+                                   Foreground="#007ACC"
+                                   HorizontalAlignment="Center"
+                                   TextWrapping="Wrap" TextAlignment="Center" MaxWidth="620"/>
+                        <TextBlock Text="Не нажимайте никакие клавиши и дождитесь завершения операции"
+                                   FontSize="14" Foreground="#666666"
+                                   HorizontalAlignment="Center"
+                                   TextWrapping="Wrap" TextAlignment="Center" MaxWidth="620"/>
+                    </StackPanel>
+                </Border>
             </Grid>
         </Border>
     </Viewbox>

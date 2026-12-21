@@ -3,589 +3,360 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        d:DesignWidth="800"
-        d:DesignHeight="600"
+        d:DesignWidth="960"
+        d:DesignHeight="650"
         x:Class="Cash8Avalon.Constants"
         Title="Константы"
         WindowStartupLocation="CenterOwner"
         SizeToContent="WidthAndHeight"
+        MaxHeight="740"
         FontFamily="Segoe UI"
+        FontSize="13"
         SystemDecorations="None"
         TransparencyLevelHint="None"
-        Background="White"
+        Background="#EEF1F6"
         CanResize="False"
         WindowState="Normal"
         ShowInTaskbar="False"
         Padding="0">
-    
-    <!-- Основной контейнер с "оконным" стилем -->
-    <Border BorderBrush="#FF0078D7"
-            BorderThickness="1"
-            CornerRadius="3"
-            Margin="0">
-        <Grid Background="White">
-            
-            <!-- Распределение строк: заголовок и контент -->
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            
-            <!-- ===== ЗАГОЛОВОК ОКНА (как в Windows) ===== -->
-            <Border Grid.Row="0"
-                    Background="#FF0078D7"
-                    Height="32">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    
-                    <!-- Название окна -->
-                    <TextBlock Grid.Column="0"
-                               Text="Константы"
-                               Foreground="White"
-                               VerticalAlignment="Center"
-                               Margin="10,0"
-                               FontWeight="SemiBold"
-                               FontSize="14"
-                               FontFamily="Segoe UI" />
-                    
-                    <!-- Крестик закрытия в стиле Windows - ЗАКОММЕНТИРОВАН -->
-                    <!--
-                    <Button Grid.Column="1"
-                            x:Name="CloseButton"
-                            Width="46"
-                            Height="32"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            Cursor="Hand"
-                            Click="CloseButton_Click">
-                        <TextBlock Text="✕"
-                                   Foreground="White"
-                                   FontSize="14"
-                                   FontWeight="Normal"
-                                   VerticalAlignment="Center"
-                                   HorizontalAlignment="Center" />
-                    </Button>
-                    -->
+
+    <Window.Styles>
+        <!-- ===== Типографика ===== -->
+        <Style Selector="TextBlock.h1">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="#16202C"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="TextBlock.lbl">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="#5B6B7C"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+
+        <!-- ===== Карточки-секции ===== -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#DFE5EC"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="14"/>
+            <Setter Property="BoxShadow" Value="0 1 4 0 #140F2340"/>
+        </Style>
+
+        <!-- ===== Поля ввода ===== -->
+        <Style Selector="TextBox">
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="MinHeight" Value="32"/>
+        </Style>
+
+        <!-- ===== Отключённые поля читаются как значения, а не как "сломанные" ===== -->
+        <Style Selector="TextBox:disabled">
+            <Setter Property="Foreground" Value="#16202C"/>
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="TextBox:disabled /template/ Border#PART_BorderElement, TextBox:disabled /template/ Border#PART_Border">
+            <Setter Property="Background" Value="#F6F8FB"/>
+            <Setter Property="BorderBrush" Value="#DFE5EC"/>
+        </Style>
+
+        <!-- ===== Кнопки: базовый (вторичный) вид ===== -->
+        <Style Selector="Button">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="Foreground" Value="#16202C"/>
+            <Setter Property="BorderBrush" Value="#C9D3E0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="14,6"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="CornerRadius" Value="6"/>
+        </Style>
+        <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#F1F5FA"/>
+            <Setter Property="BorderBrush" Value="#9FB3C8"/>
+            <Setter Property="TextBlock.Foreground" Value="#16202C"/>
+        </Style>
+        <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#E4EBF3"/>
+            <Setter Property="TextBlock.Foreground" Value="#16202C"/>
+        </Style>
+        <Style Selector="Button:disabled">
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#F4F5F7"/>
+            <Setter Property="BorderBrush" Value="#E3E6EB"/>
+            <Setter Property="TextBlock.Foreground" Value="#A6A6A6"/>
+        </Style>
+
+        <!-- ===== Крестик в заголовке ===== -->
+        <Style Selector="Button.close">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="#5B6B7C"/>
+            <Setter Property="Padding" Value="0"/>
+        </Style>
+        <Style Selector="Button.close /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="CornerRadius" Value="0"/>
+        </Style>
+        <Style Selector="Button.close:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#E81123"/>
+            <Setter Property="TextBlock.Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.close:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#C50F1F"/>
+            <Setter Property="TextBlock.Foreground" Value="White"/>
+        </Style>
+    </Window.Styles>
+
+    <Border BorderBrush="#C7D0DC" BorderThickness="1" Background="#EEF1F6">
+        <Grid RowDefinitions="Auto,*,Auto">
+
+            <!-- ===== ЗАГОЛОВОК ОКНА ===== -->
+            <Border Grid.Row="0" Height="42" Background="White"
+                    BorderBrush="#DFE5EC" BorderThickness="0,0,0,1">
+
+                <Grid ColumnDefinitions="*,Auto" Margin="14,0,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Border Width="10" Height="10" CornerRadius="5"
+                                Background="#0078D7" VerticalAlignment="Center"/>
+                        <TextBlock Text="Константы" FontSize="14" FontWeight="SemiBold"
+                                   Foreground="#16202C" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="close"
+                            Width="46" Height="42" Content="✕" FontSize="13"
+                            Click="CloseButton_Click" ToolTip.Tip="Закрыть"/>
                 </Grid>
             </Border>
-            
-            <!-- ===== ОСНОВНОЕ СОДЕРЖИМОЕ ===== -->
+
+            <!-- ===== КОНТЕНТ: две колонки карточек ===== -->
             <ScrollViewer Grid.Row="1"
-                          HorizontalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
                           VerticalScrollBarVisibility="Auto">
-                <Grid Margin="10"
-                      ColumnDefinitions="Auto,*,Auto,Auto"
-                      RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
-                    
-                    <!-- ===== НАЗВАНИЕ МАГАЗИНА, НОМЕР КАССЫ, ВЕРСИЯ ФН И ОФЛАЙН НА ОДНОЙ СТРОКЕ ===== -->
-                    <Grid Grid.Row="0"
-                          Grid.Column="0"
-                          Grid.ColumnSpan="4">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />  <!-- Название магазина текст -->
-                            <ColumnDefinition Width="40" />    <!-- Поле магазина (3 символа) -->
-                            <ColumnDefinition Width="Auto" />  <!-- № Кассы текст -->
-                            <ColumnDefinition Width="40" />    <!-- Поле № Кассы -->
-                            <ColumnDefinition Width="Auto" />  <!-- Включить ПИот (оставлено для совместимости) -->
-                            <ColumnDefinition Width="Auto" />  <!-- Версия ФН текст -->
-                            <ColumnDefinition Width="70" />    <!-- Поле версии -->
-                            <ColumnDefinition Width="Auto" />  <!-- ★ НОВОЕ: Чекбокс Офлайн ★ -->
-                            <ColumnDefinition Width="Auto" />  <!-- ★ НОВОЕ: Чекбокс Офлайн2 ★ -->
-                        </Grid.ColumnDefinitions>
-                        
-                        <!-- Название магазина -->
-                        <TextBlock Grid.Column="0"
-                                   Text="Название магазина"
-                                   VerticalAlignment="Center"
-                                   Margin="15"
-                                   FontFamily="Segoe UI" />
-                        
-                        <TextBox Grid.Column="1"
-                                 x:Name="nick_shop"
-                                 MaxLength="3"
-                                 Margin="5"
-                                 IsEnabled="False"
-                                 Width="40"
-                                 FontFamily="Segoe UI" />
-                        
-                        <!-- № Кассы -->
-                        <TextBlock Grid.Column="2"
-                                   Text="№ Кассы"
-                                   VerticalAlignment="Center"
-                                   Margin="15,5,5,5"
-                                   FontFamily="Segoe UI" />
-                        
-                        <TextBox Grid.Column="3"
-                                 x:Name="cash_desk_number"
-                                 MaxLength="1"
-                                 Margin="15"
-                                 IsEnabled="False"
-                                 Width="40"
-                                 FontFamily="Segoe UI" />                       
-                        
-                        <!-- Версия ФН -->
-                        <TextBlock Grid.Column="5"
-                                   Text="Версия ФН:"
-                                   VerticalAlignment="Center"
-                                   Margin="5"
-                                   FontFamily="Segoe UI" />
-                        
-                        <TextBox Grid.Column="6"
-                                 x:Name="txtB_version_fn"
-                                 IsEnabled="False"
-                                 HorizontalContentAlignment="Center"
-                                 Margin="5"
-                                 Width="70"
-                                 FontFamily="Segoe UI" />
+                <Grid Margin="16" ColumnDefinitions="450,16,450">
 
-                        <!-- ★ НОВЫЙ ЧЕКБОКС ОФЛАЙН ★ -->
-                        <CheckBox Grid.Column="7"
-                                  x:Name="checkBox_offline"
-                                  Content="офлайн"
-                                  VerticalAlignment="Center"
-                                  Margin="20,5,5,5"
-                                  FontFamily="Segoe UI" />
+                    <!-- ===== ЛЕВАЯ КОЛОНКА ===== -->
+                    <StackPanel Grid.Column="0" Spacing="12">
 
-                        <!-- ★ НОВЫЙ ЧЕКБОКС ОФЛАЙН2 ★ -->
-                        <CheckBox Grid.Column="8"
-                                  x:Name="checkBox_offline2"
-                                  Content="офлайн2"
-                                  VerticalAlignment="Center"
-                                  Margin="20,5,5,5"
-                                  FontFamily="Segoe UI" />
-                    </Grid>
-                    
-                    <!-- ===== СИСТЕМА НАЛОГООБЛОЖЕНИЯ И НДС НА ОДНОЙ СТРОКЕ ===== -->
-                    <Grid Grid.Row="1"
-                          Grid.Column="0"
-                          Grid.ColumnSpan="4"
-                          Margin="0,5,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />  <!-- Система налогообложения текст -->
-                            <ColumnDefinition Width="300" />   <!-- ComboBox системы налогообложения -->
-                            <ColumnDefinition Width="Auto" />  <!-- Ставка НДС текст -->
-                            <ColumnDefinition Width="150" />   <!-- ComboBox НДС -->
-                        </Grid.ColumnDefinitions>
-                        
-                        <!-- Система налогообложения (левая часть) -->
-                        <TextBlock Grid.Column="0"
-                                   Text="Система налогообложения"
-                                   VerticalAlignment="Center"
-                                   Margin="5"                                   
-                                   FontFamily="Segoe UI" />
-                        
-                        <ComboBox Grid.Column="1"
-                                  x:Name="comboBox_system_taxation"
-                                  Margin="5"
-                                  Width="300"
-                                  FontFamily="Segoe UI" />
-                        
-                        <!-- Ставка % НДС для ИП (правая часть) -->
-                        <TextBlock Grid.Column="2"
-                                   Text="Ставка % НДС для ИП"
-                                   VerticalAlignment="Center"
-                                   Margin="20,5,5,5"
-                                   FontFamily="Segoe UI" />
-                        
-                        <ComboBox Grid.Column="3"
-                                  x:Name="comboBox_nds_ip"
-                                  Margin="5"
-                                  FontFamily="Segoe UI" />
-                    </Grid>
-                    
-                    <!-- Группа прямой печати (компактная версия) -->
-                    <Border Grid.Row="2"
-                            Grid.Column="0"
-                            Grid.ColumnSpan="4"
-                            BorderBrush="Gray"
-                            BorderThickness="1"
-                            CornerRadius="3"
-                            Margin="0,5,0,0"
-                            Padding="5">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="150" />
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="150" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            
-                            <!-- Включить прямую печать -->
-                            <CheckBox Grid.Row="0"
-                                      Grid.Column="0"
-                                      x:Name="checkBox_printing_using_libraries"
-                                      Content="Включить прямую печать"
-                                      Margin="5"
-                                      FontFamily="Segoe UI" />
-                            
-                            <!-- Вариант подключения (справа от CheckBox) -->
-                            <TextBlock Grid.Row="0"
-                                       Grid.Column="2"
-                                       Text="Вариант подключения:"
-                                       VerticalAlignment="Center"
-                                       Margin="10,5,5,5"
-                                       FontFamily="Segoe UI" />
-                            
-                            <ComboBox Grid.Row="0"
-                                      Grid.Column="3"
-                                      x:Name="comboBox_variant_connect_fn"
-                                      Margin="5"
-                                      FontFamily="Segoe UI" />
-                            
-                            <!-- Порт ФН (USB) - сильно прижат влево -->
-                            <TextBlock Grid.Row="1"
-                                       Grid.Column="0"
-                                       Text="Порт ФН (USB):"
-                                       VerticalAlignment="Center"
-                                       Margin="5,0,2,0"
-                                       FontFamily="Segoe UI" />
-                            
-                            <ComboBox Grid.Row="1"
-                                      Grid.Column="1"
-                                      x:Name="comboBox_fn_port"
-                                      Margin="0"
-                                      FontFamily="Segoe UI" />
-                            
-                            <!-- IP адрес ФН -->
-                            <TextBlock Grid.Row="1"
-                                       Grid.Column="2"
-                                       Text="IP адрес ФН:"
-                                       VerticalAlignment="Center"
-                                       Margin="10,5,5,5"
-                                       FontFamily="Segoe UI" />
-                            
-                            <TextBox Grid.Row="1"
-                                     Grid.Column="3"
-                                     x:Name="txtB_fn_ipaddr"
-                                     Margin="5"
-                                     FontFamily="Segoe UI" />
-                            
-                            <!-- Кнопка проверки соединения -->
-                            <Button Grid.Row="0"
-                                    Grid.RowSpan="2"
-                                    Grid.Column="4"
-                                    x:Name="btn_test_connection"
-                                    Content="Проверка соединения"
-                                    Margin="10,0,0,0"
-                                    Width="184"
-                                    Height="80"
-                                    VerticalAlignment="Center"
-                                    FontFamily="Segoe UI" />
-                        </Grid>
-                    </Border>
-                    
-                    <!-- Группа весов -->
-                    <Border Grid.Row="3"
-                            Grid.Column="0"
-                            Grid.ColumnSpan="4"
-                            BorderBrush="Gray"
-                            BorderThickness="1"
-                            CornerRadius="3"
-                            Margin="0,5,0,0"
-                            Padding="5">
-                        
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="150" />
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="80" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            
-                            <!-- Получать вес автоматически (в 2 строки) -->
-                            <CheckBox Grid.Column="0"
-                                      Grid.ColumnSpan="2"
-                                      x:Name="checkBox_get_weight_automatically"
-                                      VerticalAlignment="Center"
-                                      Margin="5,0,5,0">
-                                <TextBlock Text="Получать вес с&#x0a;весов автоматически"
-                                           TextWrapping="Wrap"
-                                           Width="110"
-                                           FontFamily="Segoe UI" />
-                            </CheckBox>
-                            
-                            <!-- Порт весов -->
-                            <TextBlock Grid.Column="2"
-                                       Text="Порт весов:"
-                                       VerticalAlignment="Center"
-                                       Margin="10,0,5,0"
-                                       FontFamily="Segoe UI" />
-                            
-                            <ComboBox Grid.Column="3"
-                                      x:Name="comboBox_scale_port"
-                                      Margin="5,0,5,0"
-                                      FontFamily="Segoe UI" />
-                            
-                            <!-- Делитель для перевода веса -->
-                            <TextBlock Grid.Column="4"
-                                       Text="Делитель:"
-                                       VerticalAlignment="Center"
-                                       Margin="10,0,5,0"
-                                       FontFamily="Segoe UI"
-                                       ToolTip.Tip="Делитель для перевода веса в килограммы" />
-                            
-                            <TextBox Grid.Column="5"
-                                     x:Name="txtB_constant_conversion_to_kilograms"
-                                     HorizontalContentAlignment="Right"
-                                     Margin="5,0,10,0"
-                                     FontFamily="Segoe UI" />
-                            
-                            <!-- Кнопка получения веса -->
-                            <Button Grid.Column="6"
-                                    x:Name="btn_get_weight"
-                                    Content="Получить вес"
-                                    Margin="5,0,0,0"
-                                    Width="120"
-                                    Height="35"
-                                    VerticalAlignment="Center"
-                                    FontFamily="Segoe UI" />
-                        </Grid>
-                    </Border>
-                    
-                    <!-- Группа эквайрингового терминала -->
-                    <Border Grid.Row="4"
-                            Grid.Column="0"
-                            Grid.ColumnSpan="4"
-                            BorderBrush="Gray"
-                            BorderThickness="1"
-                            CornerRadius="3"
-                            Margin="0,5,0,0"
-                            Padding="5">
-                        
-                        <Grid RowDefinitions="Auto,Auto">
-                            <TextBlock Grid.Row="0"
-                                       Text="Настройки эквайрингового терминала"
-                                       FontWeight="Bold"
-                                       Margin="0,0,0,8"
-                                       FontFamily="Segoe UI" />
-                            
-                            <Grid Grid.Row="1"
-                                  ColumnDefinitions="Auto,150,Auto,100,Auto,200">
-                                
-                                <!-- Банк -->
-                                <TextBlock Grid.Column="0"
-                                           Text="Банк:"
-                                           VerticalAlignment="Center"
-                                           Margin="5"
-                                           FontFamily="Segoe UI" />
-                                
-                                <ComboBox Grid.Column="1"
-                                          x:Name="comboBox_acquiring_bank"
-                                          Margin="5"
-                                          FontFamily="Segoe UI" />
-                                
-                                <!-- ИД терминала -->
-                                <TextBlock Grid.Column="2"
-                                           Text="ИД терминала:"
-                                           VerticalAlignment="Center"
-                                           Margin="20,5,5,5"
-                                           FontFamily="Segoe UI" />
-                                
-                                <TextBox Grid.Column="3"
-                                         x:Name="txtB_id_acquiring_terminal"
-                                         MaxLength="8"
-                                         Margin="5"
-                                         FontFamily="Segoe UI" />
-                                
-                                <!-- IP адрес терминала -->
-                                <TextBlock Grid.Column="4"
-                                           Text="IP адрес терминала:"
-                                           VerticalAlignment="Center"
-                                           Margin="20,5,5,5"
-                                           FontFamily="Segoe UI" />
-                                
-                                <TextBox Grid.Column="5"
-                                         x:Name="txtB_ip_address_acquiring_terminal"
-                                         MaxLength="21"
-                                         Margin="5"
-                                         FontFamily="Segoe UI" />
-                            </Grid>
-                        </Grid>
-                    </Border>
-                    
-                    <!-- Настройки ЛМ ЧЗ -->
-                    <Grid Grid.Row="5"
-                          Grid.Column="0"
-                          Grid.ColumnSpan="4"
-                          Margin="0,5,0,0">
-                        
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="460" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        
-                        <TextBlock Text="IP адрес ЛМ ЧЗ:"
-                                   VerticalAlignment="Center"
-                                   Margin="5"
-                                   FontFamily="Segoe UI" />
-                        
-                        <TextBox Grid.Column="1"
-                                 x:Name="txtB_ip_addr_lm_ch_z"
-                                 Margin="5"
-                                 FontFamily="Segoe UI" />
-                        
-                        <Button Grid.Column="2"
-                                x:Name="btn_status"
-                                Content="Проверить подключение"
-                                Margin="5"
-                                Width="200"
-                                FontFamily="Segoe UI" />
-                    </Grid>
-                    
-                                        <!-- Период выгрузки и дата загрузки -->
-                    <Grid Grid.Row="6"
-                          Grid.Column="0"
-                          Grid.ColumnSpan="4"
-                          Margin="0,5,0,0">
-                        
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="140" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="196" />
-                            <!-- ★ НОВАЯ КОЛОНКА ДЛЯ КНОПКИ ★ -->
-                            <ColumnDefinition Width="Auto" /> 
-                        </Grid.ColumnDefinitions>
-                        
-                        <!-- Период выгрузки (в 2 строки) -->
-                        <TextBlock Grid.Column="0"
-                                   Text="Период выгрузки&#x0a;в Центр;(в минутах):"
-                                   TextWrapping="Wrap"
-                                   VerticalAlignment="Center"
-                                   Margin="10,0,5,0"
-                                   Width="120"
-                                   FontFamily="Segoe UI" />
-                        
-                        <TextBox Grid.Column="1"
-                                 x:Name="unloading_period"
-                                 MaxLength="3"
-                                 Margin="10,0,20,0"
-                                 FontFamily="Segoe UI" />
-                        
-                        <!-- Дата загрузки карточек (в 3 строки) -->
-                        <TextBlock Grid.Column="2"
-                                   Text="Дата последней загрузки&#x0a;карточек покупателей:"
-                                   TextWrapping="Wrap"
-                                   VerticalAlignment="Center"
-                                   Margin="10,0,5,0"
-                                   Width="150"
-                                   FontFamily="Segoe UI" />
-                        
-                        <TextBox Grid.Column="3"
-                                 x:Name="txtB_last_date_download_bonus_clients"
-                                 MaxLength="15"
-                                 IsReadOnly="True"
-                                 Margin="10,0,10,0"
-                                 FontFamily="Segoe UI" />
-                        
-                        <!-- ★ НОВАЯ КНОПКА ГЕНЕРАЦИИ QR-КОДА ★ -->
-                        <Button Grid.Column="4"
-                                x:Name="btn_generate_qr"
-                                Content="Сгенерировать QR"
-                                VerticalAlignment="Center"
-                                HorizontalAlignment="Left"
-                                Margin="10,0,0,0"
-                                Height="35"
-                                Padding="15,0"
-                                FontFamily="Segoe UI"
-                                Click="GenerateQrButton_Click"
-                                ToolTip.Tip="Сгенерировать зашифрованный QR-код для настройки планшета" />
-                    </Grid>
-                    
-                    <!-- ===== НАСТРОЙКИ ПИОТ (новая строка) ===== -->
-                    <Grid Grid.Row="7"
-                          Grid.Column="0"
-                          Grid.ColumnSpan="4"
-                          Margin="0,10,0,0">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="200" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        
-                        <!-- Чекбокс Включить ПИот -->
-                        <CheckBox Grid.Column="0"
-                                  x:Name="checkBox_includePIot"
-                                  Content="Включить ПИот"
-                                  VerticalAlignment="Center"
-                                  Margin="5,0,15,0"
-                                  FontFamily="Segoe UI" />
-                        
-                        <!-- Лейбл Путь к ПИот -->
-                        <TextBlock Grid.Column="1"
-                                   Text="Путь к ПИот:"
-                                   VerticalAlignment="Center"
-                                   Margin="5,0,5,0"
-                                   FontFamily="Segoe UI" />
-                        
-                        <!-- Текстовое поле для URL ПИот -->
-                        <TextBox Grid.Column="2"
-                                 x:Name="txtB_piot_url"
-                                 VerticalAlignment="Center"
-                                 Margin="55,0,0,0"
-                                 Width="300"
-                                 FontFamily="Segoe UI"
-                                 ToolTip.Tip="URL для подключения к системе ПИот" />
-                        
-                        <!-- Кнопка проверки подключения -->
-                        <Button Grid.Column="3"
-                                x:Name="btn_check_piot"
-                                Content="Проверить подключение"
-                                Width="200"
-                                Height="35"
-                                VerticalAlignment="Center"
-                                Margin="55,0,5,0"
-                                FontFamily="Segoe UI"
-                                ToolTip.Tip="Проверить подключение и корректность настроек ПИот" />
-                    </Grid>
-                    
-                    <!-- ===== КНОПКИ ВНИЗУ ===== -->
-                    <StackPanel Grid.Row="8"
-                                Grid.Column="0"
-                                Grid.ColumnSpan="4"
-                                Orientation="Horizontal"
-                                HorizontalAlignment="Center"
-                                Margin="0,15,0,0">
-                        
-                        <Button x:Name="write"
-                                Content="Записать"
-                                Width="174"
-                                Margin="0,0,10,0"
-                                Height="44"
-                                FontFamily="Segoe UI" />
-                        
-                        <!-- Кнопка Закрыть -->
-                        <Button x:Name="btnCloseBottom"
-                                Content="Закрыть"
-                                Width="150"
-                                Margin="0,0,10,0"
-                                Height="44"
-                                FontFamily="Segoe UI"
-                                Click="CloseButton_Click"/>
-                        
-                        <Button x:Name="button1"
-                                Content="Печать картинки"
-                                Width="242"
-                                Height="61"
-                                IsVisible="False"
-                                FontFamily="Segoe UI" />
+                        <!-- Касса и ФН -->
+                        <Border Classes="card">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto,12,Auto">
+                                    <TextBlock Classes="h1" Text="Касса и ФН"/>
+                                    <CheckBox Grid.Column="1" x:Name="checkBox_offline"
+                                              Content="офлайн" VerticalAlignment="Center"/>
+                                    <CheckBox Grid.Column="3" x:Name="checkBox_offline2"
+                                              Content="офлайн2" VerticalAlignment="Center"/>
+                                </Grid>
+                                <Grid ColumnDefinitions="90,12,80,*">
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Classes="lbl" Text="Магазин"/>
+                                        <TextBox x:Name="nick_shop" MaxLength="3" IsEnabled="False"
+                                                 HorizontalContentAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Classes="lbl" Text="№ кассы"/>
+                                        <TextBox x:Name="cash_desk_number" MaxLength="1" IsEnabled="False"
+                                                 HorizontalContentAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Grid ColumnDefinitions="*,12,180">
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Classes="lbl" Text="Система налогообложения"/>
+                                        <ComboBox x:Name="comboBox_system_taxation"
+                                                  HorizontalAlignment="Stretch"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Classes="lbl" Text="Ставка % НДС для ИП"/>
+                                        <ComboBox x:Name="comboBox_nds_ip"
+                                                  HorizontalAlignment="Stretch"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Скрытый носитель данных: читается из code-behind, НЕ УДАЛЯТЬ -->
+                                <StackPanel IsVisible="False">
+                                    <TextBox x:Name="txtB_version_fn" IsEnabled="False"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Фискальный регистратор -->
+                        <Border Classes="card">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="h1" Text="Фискальный регистратор"/>
+                                    <CheckBox Grid.Column="1" x:Name="checkBox_printing_using_libraries"
+                                              Content="Включить прямую печать" VerticalAlignment="Center"/>
+                                </Grid>
+                                <Grid ColumnDefinitions="*,12,150">
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Classes="lbl" Text="Вариант подключения"/>
+                                        <ComboBox x:Name="comboBox_variant_connect_fn"
+                                                  HorizontalAlignment="Stretch"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Classes="lbl" Text="Порт ФН (USB)"/>
+                                        <ComboBox x:Name="comboBox_fn_port" HorizontalAlignment="Stretch"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Grid ColumnDefinitions="*,12,190">
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Classes="lbl" Text="IP-адрес ФН"/>
+                                        <TextBox x:Name="txtB_fn_ipaddr"
+                                                 Watermark="192.168.1.100:5555"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="2" x:Name="btn_test_connection"
+                                            Content="Проверка соединения"
+                                            Height="34" VerticalAlignment="Bottom"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Весы -->
+                        <Border Classes="card">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="h1" Text="Весы"/>
+                                    <CheckBox Grid.Column="1" x:Name="checkBox_get_weight_automatically"
+                                              Content="Получать вес с весов автоматически"
+                                              VerticalAlignment="Center"/>
+                                </Grid>
+                                <Grid ColumnDefinitions="160,12,110,12,*">
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Classes="lbl" Text="Порт весов"/>
+                                        <ComboBox x:Name="comboBox_scale_port" HorizontalAlignment="Stretch"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Classes="lbl" Text="Делитель"/>
+                                        <TextBox x:Name="txtB_constant_conversion_to_kilograms"
+                                                 HorizontalContentAlignment="Right"
+                                                 ToolTip.Tip="Делитель для перевода веса в килограммы"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="4" x:Name="btn_get_weight"
+                                            Content="Получить вес"
+                                            Height="34" VerticalAlignment="Bottom"
+                                            HorizontalAlignment="Stretch"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- ===== ПРАВАЯ КОЛОНКА ===== -->
+                    <StackPanel Grid.Column="2" Spacing="12">
+
+                        <!-- Эквайринг -->
+                        <Border Classes="card">
+                            <StackPanel Spacing="12">
+                                <TextBlock Classes="h1" Text="Эквайринговый терминал"/>
+                                <Grid ColumnDefinitions="*,12,120">
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Classes="lbl" Text="Банк"/>
+                                        <ComboBox x:Name="comboBox_acquiring_bank"
+                                                  HorizontalAlignment="Stretch"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Classes="lbl" Text="ИД терминала"/>
+                                        <TextBox x:Name="txtB_id_acquiring_terminal" MaxLength="8"/>
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel>
+                                    <TextBlock Classes="lbl" Text="IP-адрес терминала"/>
+                                    <TextBox x:Name="txtB_ip_address_acquiring_terminal" MaxLength="21"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Маркировка -->
+                        <Border Classes="card">
+                            <StackPanel Spacing="12">
+                                <TextBlock Classes="h1" Text="Маркировка (ЛМ ЧЗ)"/>
+                                <Grid ColumnDefinitions="*,12,190">
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Classes="lbl" Text="IP-адрес ЛМ ЧЗ"/>
+                                        <TextBox x:Name="txtB_ip_addr_lm_ch_z"
+                                                 Watermark="192.168.1.100"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="2" x:Name="btn_status"
+                                            Content="Проверить подключение"
+                                            Height="34" VerticalAlignment="Bottom"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Обмен с центром -->
+                        <Border Classes="card">
+                            <StackPanel Spacing="12">
+                                <TextBlock Classes="h1" Text="Обмен с центром"/>
+                                <Grid ColumnDefinitions="110,12,*,12,180">
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Classes="lbl" Text="Период выгрузки, мин"/>
+                                        <TextBox x:Name="unloading_period" MaxLength="3"
+                                                 HorizontalContentAlignment="Center"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Classes="lbl" Text="Дата загрузки карточек"/>
+                                        <TextBox x:Name="txtB_last_date_download_bonus_clients"
+                                                 MaxLength="15" IsReadOnly="True"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="4" x:Name="btn_generate_qr"
+                                            Content="Сгенерировать QR"
+                                            Height="34" VerticalAlignment="Bottom"
+                                            Click="GenerateQrButton_Click"
+                                            ToolTip.Tip="Сгенерировать зашифрованный QR-код для настройки планшета"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- ПИот -->
+                        <Border Classes="card">
+                            <StackPanel Spacing="12">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Classes="h1" Text="ПИот"/>
+                                    <CheckBox Grid.Column="1" x:Name="checkBox_includePIot"
+                                              Content="Включить ПИот" VerticalAlignment="Center"/>
+                                </Grid>
+                                <Grid ColumnDefinitions="*,12,190">
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Classes="lbl" Text="Путь к ПИот (URL)"/>
+                                        <TextBox x:Name="txtB_piot_url"
+                                                 Watermark="https://..."
+                                                 ToolTip.Tip="URL для подключения к системе ПИот"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="2" x:Name="btn_check_piot"
+                                            Content="Проверить подключение"
+                                            Height="34" VerticalAlignment="Bottom"
+                                            ToolTip.Tip="Проверить подключение и корректность настроек ПИот"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
                 </Grid>
             </ScrollViewer>
+
+            <!-- ===== НИЖНЯЯ ПАНЕЛЬ ДЕЙСТВИЙ (всегда видна, кнопки по центру) ===== -->
+            <Border Grid.Row="2" Background="White"
+                    BorderBrush="#DFE5EC" BorderThickness="0,1,0,0"
+                    Padding="16,10">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="10">
+                    <Button x:Name="button1" Content="Печать картинки"
+                            Width="242" Height="61" IsVisible="False"/>
+                    <Button x:Name="write"
+                            Content="Записать" MinWidth="150" Height="36"
+                            FontWeight="SemiBold"
+                            ToolTip.Tip="Сохранить настройки. После записи программа будет перезапущена"/>
+                    <Button x:Name="btnCloseBottom" Content="Отмена"
+                            MinWidth="150" Height="36" Click="CloseButton_Click"/>
+                </StackPanel>
+            </Border>
         </Grid>
     </Border>
 </Window>

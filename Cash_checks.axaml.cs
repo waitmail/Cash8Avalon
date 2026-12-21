@@ -41,6 +41,12 @@ namespace Cash8Avalon
 
     public partial class Cash_checks : UserControl
     {
+
+        // ✅ Защита от повторного Insert (кулдаун от МОМЕНТА НАЖАТИЯ)
+        private bool _isProcessingInsert = false;
+        private DateTime _insertBlockedUntil = DateTime.MinValue;
+        private const int InsertCooldownSeconds = 2; // окно защиты от двойного нажатия, сек
+
         // СОБЫТИЕ ДЛЯ ЗАКРЫТИЯ
         public event EventHandler RequestClose;
 
@@ -57,6 +63,86 @@ namespace Cash8Avalon
         private System.Timers.Timer _statusTimer;
         private DateTime _timerExecute = DateTime.Now;
         private TextBox _txtStatusBox; // Ссылка на TextBox со статусом
+
+        private NewYearDecor _nyDecor; // Новогоднее украшение (ёлка + снег) в списке чеков
+
+        /// <summary>
+        /// Новогоднее украшение списка (ёлка + снег). Работает, только если в
+        /// Cash_checks.axaml добавлен контрол NewYearDecor с x:Name="NyDecor";
+        /// если контрола нет, вернёт null и все вызовы ниже безопасно ничего не сделают.
+        /// </summary>
+        private NewYearDecor NyDecor
+        {
+            get
+            {
+                if (_nyDecor == null)
+                {
+                    _nyDecor = this.FindControl<NewYearDecor>("NyDecor");
+                }
+                return _nyDecor;
+            }
+        }
+
+        /// <summary>
+        /// Автоматическое добавление новогоднего украшения (ёлка + снег),
+        /// если оно не добавлено в разметку Cash_checks.axaml.
+        /// Добавляется в корневую панель поверх всего содержимого (ZIndex=100).
+        /// </summary>
+        private void TryAttachNewYearDecor()
+        {
+            try
+            {
+                var existing = this.FindControl<NewYearDecor>("NyDecor");
+                if (existing != null)
+                {
+                    _nyDecor = existing;
+                    Console.WriteLine("[NewYearDecor] украшение уже есть в разметке (x:Name=NyDecor)");
+                    return;
+                }
+
+                Panel rootPanel = Content as Panel;
+                if (rootPanel == null && Content is Border borderRoot)
+                {
+                    rootPanel = borderRoot.Child as Panel;
+                }
+                if (rootPanel == null && Content is ScrollViewer scrollRoot)
+                {
+                    rootPanel = scrollRoot.Content as Panel;
+                }
+
+                if (rootPanel == null)
+                {
+                    Console.WriteLine("[NewYearDecor] корневая панель не найдена (Content=" +
+                        (Content == null ? "null" : Content.GetType().Name) +
+                        "). Добавьте в разметку: <decor:NewYearDecor x:Name=\"NyDecor\"/>");
+                    return;
+                }
+
+                // Защита от двойного добавления (тег без x:Name или с другим именем)
+                foreach (var child in rootPanel.Children)
+                {
+                    if (child is NewYearDecor already)
+                    {
+                        _nyDecor = already;
+                        already.SetValue(Panel.ZIndexProperty, 100);
+                        Console.WriteLine("[NewYearDecor] найден среди детей " + rootPanel.GetType().Name);
+                        return;
+                    }
+                }
+
+                var decor = new NewYearDecor();
+                rootPanel.Children.Add(decor);
+                decor.SetValue(Panel.ZIndexProperty, 100);
+                _nyDecor = decor;
+                Console.WriteLine("[NewYearDecor] добавлен кодом в " + rootPanel.GetType().Name +
+                    "; сезон=" + NewYearDecor.IsSeasonNow());
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine("[NewYearDecor] ошибка автоматического добавления: " + ex.Message);
+            }
+        }
+
 
         // Константы для цветов
         private static readonly IBrush SELECTED_ROW_BACKGROUND = Brushes.LightSkyBlue;
@@ -78,7 +164,7 @@ namespace Cash8Avalon
 
         // ✅ Ссылка на таймер фокуса, чтобы его можно было остановить
         private DispatcherTimer _focusTimer;
-        
+
         // Поля для хранения обработчиков (чтобы отписаться)
         private EventHandler<SizeChangedEventArgs> _scrollSizeChangedHandler;
         private EventHandler<ScrollChangedEventArgs> _scrollChangedHandler;
@@ -104,6 +190,7 @@ namespace Cash8Avalon
 
         public Cash_checks()
         {
+            var swCtor = System.Diagnostics.Stopwatch.StartNew(); // ⚡ замер времени открытия окна списка
             Console.WriteLine("=== Конструктор Cash_checks начат ===");
 
             try
@@ -130,6 +217,9 @@ namespace Cash8Avalon
 
                 UpdateDateDisplay();
 
+                // 7. Новогоднее украшение (ёлка + снег): добавляем кодом, если его нет в разметке
+                TryAttachNewYearDecor();
+
                 this.Unloaded += OnUnloaded;
 
                 Console.WriteLine("✓ Конструктор завершен успешно");
@@ -140,7 +230,8 @@ namespace Cash8Avalon
                 Console.WriteLine(ex.StackTrace);
             }
 
-            Console.WriteLine("=== Конструктор Cash_checks завершен ===");
+            swCtor.Stop();
+            Console.WriteLine($"=== Конструктор Cash_checks завершен за {swCtor.ElapsedMilliseconds} мс ===");
         }
 
         private void OnUnloaded(object? sender, RoutedEventArgs e)
@@ -185,7 +276,7 @@ namespace Cash8Avalon
 
                 // Обнуляем ссылки на делегаты
                 _scrollSizeChangedHandler = null;
-                _scrollChangedHandler = null;                
+                _scrollChangedHandler = null;
 
                 Console.WriteLine("✓ Ресурсы успешно очищены");
             }
@@ -218,7 +309,7 @@ namespace Cash8Avalon
 
                     if (_scrollChangedHandler != null)
                         _scrollViewer.ScrollChanged -= _scrollChangedHandler;
-                }               
+                }
 
                 var button1 = this.FindControl<Button>("button1");
                 if (button1 != null) button1.Click -= Button1_Click;
@@ -228,10 +319,10 @@ namespace Cash8Avalon
 
                 var checkBox = this.FindControl<CheckBox>("checkBox_show_3_last_checks");
                 if (checkBox != null) checkBox.Click -= CheckBox_show_3_last_checks_Click;
-                
+
                 var ordersCheckBox = this.FindControl<CheckBox>("checkBox_show_orders");
                 if (ordersCheckBox != null) ordersCheckBox.Click -= CheckBox_show_orders_Click;
-                
+
                 var updateButton = this.FindControl<Button>("btn_update_status_send");
                 if (updateButton != null) updateButton.Click -= Btn_update_status_send_Click;
 
@@ -324,12 +415,14 @@ namespace Cash8Avalon
                 dialog.Close();
             };
 
-            // Показываем диалог
-            var parentWindow = this.VisualRoot as Window;
-            if (parentWindow != null)
-            {
-                await dialog.ShowDialog(parentWindow);
-            }
+            await dialog.ShowDialog(MainStaticClass.MainWindow);
+
+            //// Показываем диалог
+            //var parentWindow = this.VisualRoot as Window;
+            //if (parentWindow != null)
+            //{
+            //    await dialog.ShowDialog(parentWindow);
+            //}
         }
 
 
@@ -366,9 +459,11 @@ namespace Cash8Avalon
                 // ✅ ДОБАВЛЕНО: Небольшая задержка для отрисовки макета перед загрузкой
                 await Task.Delay(50);
 
-                // 1. СНАЧАЛА загружаем таблицу (с Background приоритетом, как у вас уже есть)
+                // 1. СНАЧАЛА загружаем таблицу
+                var swLoad = System.Diagnostics.Stopwatch.StartNew(); // ⚡ замер загрузки списка
                 await LoadDocumentsAsync();
-                Console.WriteLine("✓ Данные загружены асинхронно");
+                swLoad.Stop();
+                Console.WriteLine($"✓ Данные загружены асинхронно за {swLoad.ElapsedMilliseconds} мс");
 
                 // 2. ПОТОМ запускаем обновление статуса в фоне
                 // Это гарантирует, что таблица уже нарисована и ресурсы свободны
@@ -385,7 +480,7 @@ namespace Cash8Avalon
         {
             AvaloniaXamlLoader.Load(this);
         }
-                
+
 
         /// <summary>
         /// Инициализация значений контролов
@@ -692,7 +787,7 @@ namespace Cash8Avalon
                 Console.WriteLine($"✗ Ошибка при добавлении строки загрузки: {ex.Message}");
             }
         }
-                
+
 
         /// <summary>
         /// Создание строки заголовков (теперь в отдельном Grid)
@@ -1127,7 +1222,7 @@ namespace Cash8Avalon
             Grid.SetRow(textBlock, row);
             _tableGrid.Children.Add(textBlock);
         }
-        
+
 
         /// <summary>
         /// Очистка таблицы данных
@@ -1526,8 +1621,8 @@ namespace Cash8Avalon
                     double mainHeight = parentWindow.Bounds.Height;
 
                     // Проверяем, есть ли у родительского окна системные декорации
-                    bool parentHasDecorations = parentWindow.SystemDecorations != SystemDecorations.None;
-                    bool checkHasDecorations = checkWindow.SystemDecorations != SystemDecorations.None;
+                    bool parentHasDecorations = parentWindow.SystemDecorations != WindowDecorations.None;
+                    bool checkHasDecorations = checkWindow.SystemDecorations != WindowDecorations.None;
 
                     // Примерная высота заголовка Windows
                     const double titleBarHeight = 35;
@@ -1565,15 +1660,27 @@ namespace Cash8Avalon
                 checkWindow.CanMinimize = false;
 
                 // Устанавливаем позиционирование и показываем
-                if (parentWindow != null)
+                // Пока открыт чек — новогодний снег останавливается; после закрытия чека — продолжается
+                NyDecor?.Pause();
+                try
                 {
-                    checkWindow.WindowStartupLocation = WindowStartupLocation.CenterOwner;
-                    await checkWindow.ShowDialog(parentWindow);
+                    if (parentWindow != null)
+                    {
+                        checkWindow.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+                        await checkWindow.ShowDialog(parentWindow);
+                    }
+                    else
+                    {
+                        checkWindow.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+                        checkWindow.Show();
+                        checkWindow.Closed += (s, e) => NyDecor?.Resume();
+                    }
+                    NyDecor?.Resume();
                 }
-                else
+                catch
                 {
-                    checkWindow.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-                    checkWindow.Show();
+                    NyDecor?.Resume();
+                    throw;
                 }
 
                 // Дополнительно: можно проверить результат после закрытия
@@ -1602,7 +1709,7 @@ namespace Cash8Avalon
             {
                 // ✅ ПРОВЕРКА в самом начале
                 if (_isDisposed) return;
-                
+
                 // Тяжелые операции — в фоне
                 int documentsNotOut = await MainStaticClass.get_documents_not_out_async();
                 string documents_not_out = documentsNotOut.ToString();
@@ -1653,14 +1760,14 @@ namespace Cash8Avalon
                         }
                     }
                 });
-                                
+
                 // ✅ Проверка версии — тоже с защитой
                 bool hasNewVersion = await MainStaticClass.CheckNewVersionProgrammAsync();
                 Dispatcher.UIThread.InvokeAsync(() =>
                 {
                     try
                     {
-                        if (_isDisposed) return;                      
+                        if (_isDisposed) return;
 
                         lock (_updateLock)
                         {
@@ -1701,7 +1808,7 @@ namespace Cash8Avalon
                 }
             }
         }
-        
+
         /// <summary>
         /// Инициализация таймера для обновления статуса
         /// </summary>
@@ -1723,24 +1830,10 @@ namespace Cash8Avalon
 
                     Console.WriteLine($"✓ Таймер статуса инициализирован с интервалом {unloadInterval} мин.");
 
-                    // ✅ Запуск с обработкой ошибок
-                    _ = Task.Run(async () =>
-                    {
-                        try
-                        {
-                            if (!_isDisposed)
-                            {
-                                GetStatusSendDocument();
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            if (!_isDisposed)
-                            {
-                                Console.WriteLine($"✗ Ошибка в начальном обновлении статуса: {ex.Message}");
-                            }
-                        }
-                    });
+                    // ⚡ Первичное обновление статуса здесь НЕ дублируем:
+                    // InitializeAndLoadAsync уже запускает GetStatusSendDocument()
+                    // сразу после загрузки списка (раньше при каждом старте уходили
+                    // два параллельных запроса к БД + две проверки версии программы).
                 }
                 else
                 {
@@ -1832,19 +1925,19 @@ namespace Cash8Avalon
         //}
 
 
-//Как это работает теперь:
-//Скачивание глючной версии: Программа скачивает глючное обновление V1.1. UpdateManager сохраняет Cash8Avalon.dll и создает текстовый файл version.txt(записывая туда "1.1"). Метод возвращает true.
-//Цикл таймера: Таймер продолжает тикать.При следующем тике вызывается проверка статуса(GetStatusSendDocument). Сервер видит, что запущена старая версия программы(1.0), и снова отвечает "есть обновление". Таймер начинает отсчет 30 минут.
-//Повторная попытка скачивания: Через 30 минут таймер вызывает DownloadAndSaveUpdateAsync().
-//Проверка кэша: UpdateManager читает version.txt, видит там "1.1" и отправляет на сервер версию 1.1 вместо текущей 1.0.
-//Ответ сервера: Сервер видит, что у клиента уже есть последняя версия(1.1), и либо не присылает файл, либо присылает ответ без Base64-строки.
-//Защита от перезакачки: UpdateManager сравнивает версию сервера и версию из version.txt.Понимает, что качать не нужно (сервер <= кэша), возвращает true и отчитывается: "Эта версия уже скачана и ожидает перезапуска."
-//Реакция таймера: Таймер видит true. Он считает, что процесс успешно завершен(обновление у нас есть), сбрасывает флаги и снова засыпает на 30 минут.Таким образом, глючный файл не качается с сервера по кругу, но программа продолжает мониторинг!
-//Выпуск патча: Вы обнаруживаете баг, выпускаете патч V1.2 и выкладываете его на сервер.
-//Поиск патча: При следующем цикле UpdateManager снова отправляет серверу версию из кэша(1.1). Сервер видит, что 1.2 больше чем 1.1, и присылает новый файл.
-//Применение патча в кэше: UpdateManager скачивает V1.2, перезаписывает старый Cash8Avalon.dll и обновляет version.txt на "1.2". Возвращает true.
-//Ожидание перезапуска: Таймер снова засыпает на 30 минут.
-//Запуск: При следующем перезапуске программы кассир применит уже исправленную версию V1.2.
+        //Как это работает теперь:
+        //Скачивание глючной версии: Программа скачивает глючное обновление V1.1. UpdateManager сохраняет Cash8Avalon.dll и создает текстовый файл version.txt(записывая туда "1.1"). Метод возвращает true.
+        //Цикл таймера: Таймер продолжает тикать.При следующем тике вызывается проверка статуса(GetStatusSendDocument). Сервер видит, что запущена старая версия программы(1.0), и снова отвечает "есть обновление". Таймер начинает отсчет 30 минут.
+        //Повторная попытка скачивания: Через 30 минут таймер вызывает DownloadAndSaveUpdateAsync().
+        //Проверка кэша: UpdateManager читает version.txt, видит там "1.1" и отправляет на сервер версию 1.1 вместо текущей 1.0.
+        //Ответ сервера: Сервер видит, что у клиента уже есть последняя версия(1.1), и либо не присылает файл, либо присылает ответ без Base64-строки.
+        //Защита от перезакачки: UpdateManager сравнивает версию сервера и версию из version.txt.Понимает, что качать не нужно (сервер <= кэша), возвращает true и отчитывается: "Эта версия уже скачана и ожидает перезапуска."
+        //Реакция таймера: Таймер видит true. Он считает, что процесс успешно завершен(обновление у нас есть), сбрасывает флаги и снова засыпает на 30 минут.Таким образом, глючный файл не качается с сервера по кругу, но программа продолжает мониторинг!
+        //Выпуск патча: Вы обнаруживаете баг, выпускаете патч V1.2 и выкладываете его на сервер.
+        //Поиск патча: При следующем цикле UpdateManager снова отправляет серверу версию из кэша(1.1). Сервер видит, что 1.2 больше чем 1.1, и присылает новый файл.
+        //Применение патча в кэше: UpdateManager скачивает V1.2, перезаписывает старый Cash8Avalon.dll и обновляет version.txt на "1.2". Возвращает true.
+        //Ожидание перезапуска: Таймер снова засыпает на 30 минут.
+        //Запуск: При следующем перезапуске программы кассир применит уже исправленную версию V1.2.
 
 
         /// <summary>
@@ -2036,11 +2129,279 @@ namespace Cash8Avalon
             }
         }
 
-        
+
+
+        //        private async void ProcessInsertKey()
+        //        {
+        //            Console.WriteLine("Insert нажат - создание нового чека");
+
+        //            try
+        //            {
+
+        //                // ✅ КУЛДАУН: 2 секунды после закрытия предыдущего чека
+        //                if (DateTime.Now < _insertBlockedUntil)
+        //                {
+        //                    Console.WriteLine(
+        //                        $"[Insert] Заблокировано до {_insertBlockedUntil:HH:mm:ss.fff}, " +
+        //                        $"осталось {(int)(_insertBlockedUntil - DateTime.Now).TotalMilliseconds} мс");
+        //                    return;
+        //                }
+
+        //                if (_isProcessingInsert)
+        //                {
+        //                    Console.WriteLine("Insert уже обрабатывается - пропускаем");
+        //                    return;
+        //                }
+
+        //                _isProcessingInsert = true;
+
+        //                // Проверка даты на компьютере
+        //                if (DateTime.Now <= MainStaticClass.GetMinDateWork)
+        //                {
+        //                    await MessageBox.Show(
+        //                        " У ВАС УСТАНОВЛЕНА НЕПРАВИЛЬНАЯ ДАТА НА КОМПЬЮТЕРЕ !!! ДАЛЬНЕЙШАЯ РАБОТА С ЧЕКАМИ НЕВОЗМОЖНА !!!",
+        //                        "Проверка даты на компьютере",
+        //                        MessageBoxButton.OK,
+        //                        MessageBoxType.Error
+        //                    );
+        //                    return;
+        //                }
+
+        //                // Проверка версии ФН
+        //                if (MainStaticClass.CashDeskNumber != 9)
+        //                {
+        //                    // ⚡ Стартовые проверки ФН теперь идут в фоне (после быстрого открытия
+        //                    // списка чеков). Дожидаемся их завершения (до 2 минут), прежде чем
+        //                    // обращаться к ФН — иначе возможен параллельный доступ к устройству.
+        //                    Task<bool> fiscalInitDone = MainWindow.WaitForFiscalInitAsync();
+        //                    bool initFinished = await Task.WhenAny(fiscalInitDone, Task.Delay(TimeSpan.FromMinutes(2))) == fiscalInitDone;
+        //                    if (!initFinished)
+        //                    {
+        //                        await MessageBox.Show(
+        //                            "Идёт проверка фискального регистратора (дольше 2 минут).\r\nПодождите немного и попробуйте создать чек ещё раз.",
+        //                            "Проверка ФН",
+        //                            MessageBoxButton.OK,
+        //                            MessageBoxType.Info
+        //                        );
+        //                        return;
+        //                    }
+
+        //                    await MainWindow.FiscalDeviceGate.WaitAsync();
+        //                    try
+        //                    {
+        //                        bool restart = false;
+        //                        bool errors = false;
+        //                        // ⚡ Обращение к ФН — вне UI-потока: интерфейс не замирает,
+        //                        // даже если ФН отвечает медленно.
+        //                        await Task.Run(() => MainStaticClass.check_version_fn(ref restart, ref errors));
+
+        //                        if (errors) return;
+
+        //                        if (restart)
+        //                        {
+        //                            await MessageBox.Show(
+        //                                "У вас неверно была установлена версия ФН, НЕОБХОДИМ ПЕРЕЗАПУСК КАССОВОЙ ПРОГРАММЫ !!!",
+        //                                "Проверка настройки ФН",
+        //                                MessageBoxButton.OK,
+        //                                MessageBoxType.Error
+        //                            );
+        //                            return;
+        //                        }
+        //                    }
+        //                    finally
+        //                    {
+        //                        MainWindow.FiscalDeviceGate.Release();
+        //                    }
+        //                }
+
+        //                // Проверка системы налогообложения
+        //                if (MainStaticClass.SystemTaxation == 0)
+        //                {
+        //                    await MessageBox.Show(
+        //                        "У вас не заполнена система налогообложения!\r\nСоздание и печать чеков невозможна!\r\nОБРАЩАЙТЕСЬ В БУХГАЛТЕРИЮ!"
+        //                    );
+        //                    return;
+        //                }
+
+        //                // Проверка на заполненность обязательных реквизитов
+        //                if (!await AllIsFilled()) return;
+
+        //                // Проверка кассира
+        //                var txtCashier = this.FindControl<TextBox>("txtB_cashier");
+        //                if (txtCashier == null || string.IsNullOrWhiteSpace(txtCashier.Text))
+        //                {
+        //                    await MessageBox.Show("Не заполнен кассир");
+        //                    return;
+        //                }
+
+        //                // Проверка времени с ФН — вне UI-потока и под общим шлюзом ФН,
+        //                // чтобы медленный регистратор не подвешивал окно при создании чека.
+        //                await MainWindow.FiscalDeviceGate.WaitAsync();
+        //                try
+        //                {
+        //                    await Task.Run(async () => await MainStaticClass.validate_date_time_with_fn(5, MainStaticClass.MainWindow));
+        //                }
+        //                finally
+        //                {
+        //                    MainWindow.FiscalDeviceGate.Release();
+        //                }
+
+        //                // Создаем окно для нового чека
+        //                var checkWindow = new Cash_check();
+        //                checkWindow.IsNewCheck = true;
+        //                checkWindow.cashier = txtCashier.Text;
+        //                checkWindow.OnFormLoaded();
+
+        //                // Находим активное окно
+        //                Window parentWindow = null;
+        //                var topLevel = TopLevel.GetTopLevel(this);
+        //                if (topLevel is Window currentWindow) parentWindow = currentWindow;
+
+        //                if (parentWindow == null && Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        //                {
+        //                    parentWindow = desktop.MainWindow ?? desktop.Windows.FirstOrDefault();
+        //                }
+
+        //                // Настройка размеров окна чека
+        //                if (parentWindow != null)
+        //                {
+        //                    double mainWidth = parentWindow.Bounds.Width;
+        //                    double mainHeight = parentWindow.Bounds.Height;
+        //                    bool parentHasDecorations = parentWindow.SystemDecorations != WindowDecorations.None;
+        //                    bool checkHasDecorations = checkWindow.SystemDecorations != WindowDecorations.None;
+        //                    const double titleBarHeight = 35;
+
+        //                    if (parentHasDecorations && !checkHasDecorations)
+        //                    {
+        //                        checkWindow.Width = mainWidth;
+        //                        checkWindow.Height = mainHeight + titleBarHeight;
+        //                    }
+        //                    else
+        //                    {
+        //                        checkWindow.Width = mainWidth;
+        //                        checkWindow.Height = mainHeight;
+        //                    }
+        //                    checkWindow.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        //                }
+        //                else
+        //                {
+        //                    checkWindow.Width = 1200;
+        //                    checkWindow.Height = 800;
+        //                    checkWindow.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        //                }
+
+        //                checkWindow.Title = "Новый чек";
+        //                checkWindow.CanResize = false;
+        //                checkWindow.CanMaximize = false;
+        //                checkWindow.CanMinimize = false;
+
+        //                // Показываем окно
+        //                // Пока открыт чек — новогодний снег останавливается; после закрытия чека — продолжается
+        //                NyDecor?.Pause();
+        //                try
+        //                {
+        //                    if (parentWindow != null)
+        //                    {
+        //#if DEBUG
+        //                        // ВАРИАНТ ДЛЯ ОТЛАДКИ:
+        //                        // Делаем окно модальным, но снимаем Topmost, чтобы студия была доступна.
+        //                        // Либо делаем его не модальным, но Topmost, чтобы видеть его поверх студии.
+
+        //                        // Способ А (Модальное, но "вежливое"):
+        //                        checkWindow.Topmost = false;
+        //                        await ModalWindowHelper.ShowModalWindow(parentWindow, checkWindow, _scrollViewer);
+
+        //                        // Способ Б (Не модальное, но "поверх всего" - если нужно тыкать в студию во время показа):
+        //                        // checkWindow.Topmost = true;
+        //                        // checkWindow.Show(); 
+        //                        // var tcs = new TaskCompletionSource<bool>();
+        //                        // checkWindow.Closed += (s, e) => tcs.TrySetResult(true);
+        //                        // await tcs.Task;
+        //#else
+        //        // ВАРИАНТ ДЛЯ РЕЛИЗА:
+        //        await ModalWindowHelper.ShowModalWindow(parentWindow, checkWindow, _scrollViewer);
+        //#endif
+        //                    }
+        //                    else
+        //                    {
+        //                        checkWindow.Show();
+        //                        var tcs = new TaskCompletionSource<bool>();
+        //                        checkWindow.Closed += (s, e) => tcs.TrySetResult(true);
+        //                        await tcs.Task;
+        //                    }
+        //                    NyDecor?.Resume();
+        //                }
+        //                catch
+        //                {
+        //                    NyDecor?.Resume();
+        //                    throw;
+        //                }
+
+        //                checkWindow = null;
+
+        //                // Обновляем список документов строго после закрытия окна
+        //                LoadDocuments();
+        //                Console.WriteLine("Окно чека закрыто, список обновлен");
+
+        //                // ✅ ДОПОЛНИТЕЛЬНО: Принудительный фокус на список для Linux XFCE
+        //                // Это страховка на случай, если система попытается увести фокус на второй монитор
+        //                await Task.Delay(50);
+        //                if (_scrollViewer != null)
+        //                {
+        //                    // Ищем DataGrid или ListBox внутри ScrollViewer
+        //                    var listControl = _scrollViewer.GetVisualDescendants()
+        //                        .OfType<Control>()
+        //                        .FirstOrDefault(c => c is DataGrid || c is ListBox);
+
+        //                    if (listControl != null)
+        //                    {
+        //                        listControl.Focus();
+        //                        Console.WriteLine($"Фокус принудительно возвращен на: {listControl.GetType().Name}");
+        //                    }
+        //                }
+        //            }
+        //            catch (Exception ex)
+        //            {
+        //                Console.WriteLine($"✗ Ошибка при создании нового чека: {ex.Message}");
+        //                Console.WriteLine(ex.StackTrace);
+        //                await MessageBox.Show($"Ошибка при создании нового чека: {ex.Message}");
+
+        //            }
+        //            finally
+        //            {
+        //                _isProcessingInsert = false;
+        //                // ✅ Ставим кулдаун от момента закрытия окна
+        //                _insertBlockedUntil = DateTime.Now.AddSeconds(InsertCooldownSeconds);
+        //                Console.WriteLine($"[Insert] Кулдаун до {_insertBlockedUntil:HH:mm:ss.fff}");
+        //            }
+        //        }
 
         private async void ProcessInsertKey()
         {
             Console.WriteLine("Insert нажат - создание нового чека");
+
+            // ✅ ПРОВЕРКИ — ВНЕ try. Их ранний return НЕ запускает finally,
+            //    поэтому кулдаун не продлевается, а чужой флаг не сбрасывается.
+            if (DateTime.Now < _insertBlockedUntil)
+            {
+                Console.WriteLine(
+                    $"[Insert] Заблокировано до {_insertBlockedUntil:HH:mm:ss.fff}, " +
+                    $"осталось {(int)(_insertBlockedUntil - DateTime.Now).TotalMilliseconds} мс");
+                return;
+            }
+
+            if (_isProcessingInsert)
+            {
+                Console.WriteLine("Insert уже обрабатывается - пропускаем");
+                return;
+            }
+
+            _isProcessingInsert = true;
+
+            // <<< ИЗМЕНЕНО: кулдаун стартует от момента нажатия Insert,
+            // а не от закрытия чека / обновления списка.
+            // Стоит ПОСЛЕ обеих проверок: отбитые нажатия не продлевают блокировку.
+            _insertBlockedUntil = DateTime.Now.AddSeconds(InsertCooldownSeconds);
 
             try
             {
@@ -2059,21 +2420,47 @@ namespace Cash8Avalon
                 // Проверка версии ФН
                 if (MainStaticClass.CashDeskNumber != 9)
                 {
-                    bool restart = false;
-                    bool errors = false;
-                    MainStaticClass.check_version_fn(ref restart, ref errors);
-
-                    if (errors) return;
-
-                    if (restart)
+                    // ⚡ Стартовые проверки ФН теперь идут в фоне (после быстрого открытия
+                    // списка чеков). Дожидаемся их завершения (до 2 минут), прежде чем
+                    // обращаться к ФН — иначе возможен параллельный доступ к устройству.
+                    Task<bool> fiscalInitDone = MainWindow.WaitForFiscalInitAsync();
+                    bool initFinished = await Task.WhenAny(fiscalInitDone, Task.Delay(TimeSpan.FromMinutes(2))) == fiscalInitDone;
+                    if (!initFinished)
                     {
                         await MessageBox.Show(
-                            "У вас неверно была установлена версия ФН, НЕОБХОДИМ ПЕРЕЗАПУСК КАССОВОЙ ПРОГРАММЫ !!!",
-                            "Проверка настройки ФН",
+                            "Идёт проверка фискального регистратора (дольше 2 минут).\r\nПодождите немного и попробуйте создать чек ещё раз.",
+                            "Проверка ФН",
                             MessageBoxButton.OK,
-                            MessageBoxType.Error
+                            MessageBoxType.Info
                         );
                         return;
+                    }
+
+                    await MainWindow.FiscalDeviceGate.WaitAsync();
+                    try
+                    {
+                        bool restart = false;
+                        bool errors = false;
+                        // ⚡ Обращение к ФН — вне UI-потока: интерфейс не замирает,
+                        // даже если ФН отвечает медленно.
+                        await Task.Run(() => MainStaticClass.check_version_fn(ref restart, ref errors));
+
+                        if (errors) return;
+
+                        if (restart)
+                        {
+                            await MessageBox.Show(
+                                "У вас неверно была установлена версия ФН, НЕОБХОДИМ ПЕРЕЗАПУСК КАССОВОЙ ПРОГРАММЫ !!!",
+                                "Проверка настройки ФН",
+                                MessageBoxButton.OK,
+                                MessageBoxType.Error
+                            );
+                            return;
+                        }
+                    }
+                    finally
+                    {
+                        MainWindow.FiscalDeviceGate.Release();
                     }
                 }
 
@@ -2097,8 +2484,17 @@ namespace Cash8Avalon
                     return;
                 }
 
-                // Проверка времени с ФН
-                await MainStaticClass.validate_date_time_with_fn(5, MainStaticClass.MainWindow);
+                // Проверка времени с ФН — вне UI-потока и под общим шлюзом ФН,
+                // чтобы медленный регистратор не подвешивал окно при создании чека.
+                await MainWindow.FiscalDeviceGate.WaitAsync();
+                try
+                {
+                    await Task.Run(async () => await MainStaticClass.validate_date_time_with_fn(5, MainStaticClass.MainWindow));
+                }
+                finally
+                {
+                    MainWindow.FiscalDeviceGate.Release();
+                }
 
                 // Создаем окно для нового чека
                 var checkWindow = new Cash_check();
@@ -2121,8 +2517,8 @@ namespace Cash8Avalon
                 {
                     double mainWidth = parentWindow.Bounds.Width;
                     double mainHeight = parentWindow.Bounds.Height;
-                    bool parentHasDecorations = parentWindow.SystemDecorations != SystemDecorations.None;
-                    bool checkHasDecorations = checkWindow.SystemDecorations != SystemDecorations.None;
+                    bool parentHasDecorations = parentWindow.SystemDecorations != WindowDecorations.None;
+                    bool checkHasDecorations = checkWindow.SystemDecorations != WindowDecorations.None;
                     const double titleBarHeight = 35;
 
                     if (parentHasDecorations && !checkHasDecorations)
@@ -2149,58 +2545,38 @@ namespace Cash8Avalon
                 checkWindow.CanMaximize = false;
                 checkWindow.CanMinimize = false;
 
-                // ❌ Убран обработчик Closed, так как он срабатывает раньше времени и мешает фокусу.
-                // Обновление списка перенесено ниже после await.
-
-                //checkWindow.Loaded += (s, e) => Console.WriteLine("Окно чека загружено и отображается");
-
-                //// Показываем окно
-                //if (parentWindow != null)
-                //{
-                //    // Используем исправленный вспомогательный метод
-                //    await ModalWindowHelper.ShowModalWindow(parentWindow, checkWindow, _scrollViewer);
-                //    //checkWindow.Show();
-                //    //var tcs = new TaskCompletionSource<bool>();
-                //    //checkWindow.Closed += (s, e) => tcs.TrySetResult(true);
-                //    //await tcs.Task;
-                //}
-                //else
-                //{
-                //    checkWindow.Show();
-                //    var tcs = new TaskCompletionSource<bool>();
-                //    checkWindow.Closed += (s, e) => tcs.TrySetResult(true);
-                //    await tcs.Task;
-                //}
-
                 // Показываем окно
-                if (parentWindow != null)
+                // Пока открыт чек — новогодний снег останавливается; после закрытия чека — продолжается
+                NyDecor?.Pause();
+                try
                 {
+                    if (parentWindow != null)
+                    {
 #if DEBUG
-                    // ВАРИАНТ ДЛЯ ОТЛАДКИ:
-                    // Делаем окно модальным, но снимаем Topmost, чтобы студия была доступна.
-                    // Либо делаем его не модальным, но Topmost, чтобы видеть его поверх студии.
+                        // ВАРИАНТ ДЛЯ ОТЛАДКИ:
+                        // Делаем окно модальным, но снимаем Topmost, чтобы студия была доступна.
 
-                    // Способ А (Модальное, но "вежливое"):
-                    checkWindow.Topmost = false;
-                    await ModalWindowHelper.ShowModalWindow(parentWindow, checkWindow, _scrollViewer);
-
-                    // Способ Б (Не модальное, но "поверх всего" - если нужно тыкать в студию во время показа):
-                    // checkWindow.Topmost = true;
-                    // checkWindow.Show(); 
-                    // var tcs = new TaskCompletionSource<bool>();
-                    // checkWindow.Closed += (s, e) => tcs.TrySetResult(true);
-                    // await tcs.Task;
+                        // Способ А (Модальное, но "вежливое"):
+                        checkWindow.Topmost = false;
+                        await ModalWindowHelper.ShowModalWindow(parentWindow, checkWindow, _scrollViewer);
 #else
-    // ВАРИАНТ ДЛЯ РЕЛИЗА:
-    await ModalWindowHelper.ShowModalWindow(parentWindow, checkWindow, _scrollViewer);
+                // ВАРИАНТ ДЛЯ РЕЛИЗА:
+                await ModalWindowHelper.ShowModalWindow(parentWindow, checkWindow, _scrollViewer);
 #endif
+                    }
+                    else
+                    {
+                        checkWindow.Show();
+                        var tcs = new TaskCompletionSource<bool>();
+                        checkWindow.Closed += (s, e) => tcs.TrySetResult(true);
+                        await tcs.Task;
+                    }
+                    NyDecor?.Resume();
                 }
-                else
+                catch
                 {
-                    checkWindow.Show();
-                    var tcs = new TaskCompletionSource<bool>();
-                    checkWindow.Closed += (s, e) => tcs.TrySetResult(true);
-                    await tcs.Task;
+                    NyDecor?.Resume();
+                    throw;
                 }
 
                 checkWindow = null;
@@ -2231,6 +2607,13 @@ namespace Cash8Avalon
                 Console.WriteLine($"✗ Ошибка при создании нового чека: {ex.Message}");
                 Console.WriteLine(ex.StackTrace);
                 await MessageBox.Show($"Ошибка при создании нового чека: {ex.Message}");
+            }
+            finally
+            {
+                // <<< ИЗМЕНЕНО: кулдаун здесь больше НЕ ставится — он уже установлен
+                // в момент нажатия (см. начало метода). Здесь только снимаем флаг.
+                _isProcessingInsert = false;
+                Console.WriteLine("[Insert] Флаг снят");
             }
         }
 
@@ -2675,7 +3058,7 @@ namespace Cash8Avalon
                 // ==== Сортировка: по ТЗ «сначала дата-время, потом номер документа» ====
                 string orderByClause = (showLast3 && !showOrders)
                     ? // режим «3 последних» — как было; с заказами лимит несовместим
-                    // (DESC взял бы сначала заказы с 23:59:59 и вытеснил обычные чеки)
+                      // (DESC взял бы сначала заказы с 23:59:59 и вытеснил обычные чеки)
                     @" ORDER BY checks_header.date_time_write DESC LIMIT 3"
                     : @" ORDER BY checks_header.date_time_write, checks_header.document_number";
 
@@ -2707,6 +3090,7 @@ namespace Cash8Avalon
                 Console.WriteLine($"SQL запрос: {myQuery}");
 
                 // ✅ ЗАГРУЖАЕМ ДАННЫЕ В ФОНОВОМ ПОТОКЕ
+                var swDb = System.Diagnostics.Stopwatch.StartNew(); // ⚡ замер чтения БД
                 var checkItems = await Task.Run(() =>
                 {
                     var items = new List<CheckItem>();
@@ -2794,12 +3178,16 @@ namespace Cash8Avalon
                                             {
                                                 short s => s switch
                                                 {
-                                                    0 => "Продажа", 1 => "Возврат", 2 => "Коррекция",
+                                                    0 => "Продажа",
+                                                    1 => "Возврат",
+                                                    2 => "Коррекция",
                                                     _ => $"Неизвестно ({s})"
                                                 },
                                                 int i => i switch
                                                 {
-                                                    0 => "Продажа", 1 => "Возврат", 2 => "Коррекция",
+                                                    0 => "Продажа",
+                                                    1 => "Возврат",
+                                                    2 => "Коррекция",
                                                     _ => $"Неизвестно ({i})"
                                                 },
                                                 _ => "Неизвестно"
@@ -2864,50 +3252,79 @@ namespace Cash8Avalon
                     return items;
                 });
 
-                // ✅ ОБНОВЛЯЕМ UI В UI ПОТОКЕ
-                await Dispatcher.UIThread.InvokeAsync(() =>
+                swDb.Stop();
+                Console.WriteLine($"[STOPWATCH] Чтение БД (список чеков): {swDb.ElapsedMilliseconds} мс");
+
+                // ⚡ ОБНОВЛЯЕМ UI: приоритет Normal вместо Background — строки таблицы
+                // рисуются сразу после прихода данных, а не в самом конце очереди диспетчера.
+                // Порциями по 25 строк: первая порция появляется мгновенно,
+                // остальные подмешиваются, не блокируя UI-поток.
+                if (checkItems.Count == 0)
                 {
-                    try
+                    await Dispatcher.UIThread.InvokeAsync(() =>
                     {
-                        Console.WriteLine($"Обновление таблицы с {checkItems.Count} записями");
-
-                        if (checkItems.Count == 0)
-                        {
-                            Console.WriteLine("⚠ Нет данных для отображения");
-                            ClearTable();
-                            AddMessageRow(showOrders ? "Нет заказов" : "Нет данных за выбранную дату");
-                            return;
-                        }
-
+                        if (_isDisposed) return;
+                        Console.WriteLine("⚠ Нет данных для отображения");
                         ClearTable();
+                        AddMessageRow(showOrders ? "Нет заказов" : "Нет данных за выбранную дату");
+                    }, DispatcherPriority.Normal);
+                }
+                else
+                {
+                    if (_isDisposed) return;
 
-                        for (int i = 0; i < checkItems.Count; i++)
-                        {
-                            _checkItems.Add(checkItems[i]);
-                            AddRowToTable(checkItems[i], i);
-                        }
+                    // Очищаем таблицу (в т.ч. строку "ЗАГРУЗКА ИЗ БАЗЫ ДАННЫХ") перед добавлением строк
+                    ClearTable();
 
-                        Console.WriteLine($"✓ Таблица обновлена: {_checkItems.Count} записей");
+                    var swRender = System.Diagnostics.Stopwatch.StartNew();
+                    bool firstRowSelected = false;
+                    const int RowsPerBatch = 25; // порция строк на один проход диспетчера
 
-                        // Автоматически выделяем первую строку
-                        if (_checkItems.Count > 0)
-                        {
-                            SelectRow(0);
-                        }
-
-                        // Прокручиваем к началу
-                        if (_scrollViewer != null)
-                        {
-                            Dispatcher.UIThread.InvokeAsync(() => { _scrollViewer.ScrollToHome(); },
-                                DispatcherPriority.Background);
-                        }
-                    }
-                    catch (Exception ex)
+                    for (int start = 0; start < checkItems.Count; start += RowsPerBatch)
                     {
-                        Console.WriteLine($"✗ Ошибка при обновлении таблицы: {ex.Message}");
-                        Console.WriteLine(ex.StackTrace);
+                        int batchStart = start;
+                        int batchEnd = Math.Min(start + RowsPerBatch, checkItems.Count);
+
+                        await Dispatcher.UIThread.InvokeAsync(() =>
+                        {
+                            if (_isDisposed) return;
+
+                            try
+                            {
+                                for (int i = batchStart; i < batchEnd; i++)
+                                {
+                                    _checkItems.Add(checkItems[i]);
+                                    AddRowToTable(checkItems[i], i);
+                                }
+
+                                // Первая порция — сразу выделяем первую строку,
+                                // кассир видит готовый список, не дожидаясь остальных порций
+                                if (!firstRowSelected && _checkItems.Count > 0)
+                                {
+                                    firstRowSelected = true;
+                                    SelectRow(0);
+                                }
+                            }
+                            catch (Exception ex)
+                            {
+                                Console.WriteLine($"✗ Ошибка при добавлении строк таблицы: {ex.Message}");
+                                Console.WriteLine(ex.StackTrace);
+                            }
+                        }, DispatcherPriority.Normal);
                     }
-                }, DispatcherPriority.Background);
+
+                    swRender.Stop();
+                    Console.WriteLine($"✓ Таблица обновлена: {checkItems.Count} записей за {swRender.ElapsedMilliseconds} мс");
+
+                    // Прокручиваем к началу
+                    if (_scrollViewer != null)
+                    {
+                        Dispatcher.UIThread.InvokeAsync(() =>
+                        {
+                            if (!_isDisposed) _scrollViewer.ScrollToHome();
+                        }, DispatcherPriority.Background);
+                    }
+                }
 
                 Console.WriteLine($"✓ Асинхронная загрузка завершена: {checkItems.Count} записей");
                 RestoreFocusAfterLoad();
@@ -3056,7 +3473,7 @@ namespace Cash8Avalon
                 {
                     checkBox.Click += CheckBox_show_3_last_checks_Click;
                 }
-                
+
                 var ordersCheckBox = this.FindControl<CheckBox>("checkBox_show_orders");
                 if (ordersCheckBox != null)
                 {
@@ -3079,7 +3496,7 @@ namespace Cash8Avalon
                 if (image != null)
                 {
                     image.DoubleTapped += PictureBox_get_update_program_DoubleTapped;
-                }              
+                }
 
                 Console.WriteLine("✓ События инициализированы");
             }
@@ -3087,7 +3504,7 @@ namespace Cash8Avalon
             {
                 Console.WriteLine($"✗ Ошибка при инициализации событий: {ex.Message}");
             }
-        }        
+        }
 
         private void Button1_Click(object sender, RoutedEventArgs e)
         {
@@ -3112,7 +3529,7 @@ namespace Cash8Avalon
             Console.WriteLine("Чекбокс '3' нажат");
             LoadDocuments();
         }
-        
+
         /// <summary>
         /// Интернет-заказ: переключение режима отображения (чеки / чеки+заказы)
         /// </summary>

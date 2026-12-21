@@ -10,6 +10,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Diagnostics.Metrics;
 using System.IO;
+using System.Numerics;
 using System.Reflection.Emit;
 using System.Threading.Tasks;
 using static Cash8Avalon.CDN;
@@ -546,80 +547,7 @@ namespace Cash8Avalon
 
         public async Task AddField_Click(Window owner)
         {
-            List<string> queries = new List<string>();
-
-            //queries.Add("CREATE TABLE failed_input_phone(client_code character varying(10),  datetime_input timestamp without time zone)WITH (OIDS=FALSE);ALTER TABLE failed_input_phone  OWNER TO postgres");
-            //queries.Add("ALTER TABLE tovar DROP COLUMN purchase_price");
-            //queries.Add("ALTER TABLE tovar DROP COLUMN opt_price");
-            //queries.Add("DROP TABLE public.date_sync; CREATE TABLE public.date_sync (tovar timestamp without time zone,    client date)WITH(    OIDS = FALSE)");
-            //queries.Add("ALTER TABLE action_header ADD COLUMN execution_order smallint");
-            //queries.Add("ALTER TABLE action_table ADD COLUMN price numeric(10, 2)");
-            //queries.Add("UPDATE constants SET use_debug = false");
-            //queries.Add("ALTER TABLE constants ADD COLUMN pass_promo character varying(100)");
-            ////queries.Add("CREATE TABLE bonus_cards(code character varying(10), pin character varying(11))WITH(OIDS = FALSE); ALTER TABLE bonus_cards OWNER TO postgres;");
-            //queries.Add("ALTER TABLE constants ADD COLUMN threshold integer;COMMENT ON COLUMN constants.threshold IS 'Порог срабатывания по выдаче бонусной карты';UPDATE public.constants	SET threshold=0;");
-            //queries.Add("ALTER TABLE constants ADD COLUMN last_date_download_bonus_cards timestamp without time zone;COMMENT ON COLUMN constants.last_date_download_bonus_cards IS 'Дата последнего удачного получения данных бонусных карт';UPDATE constants   SET last_date_download_bonus_cards='01-01-2000';");
-            //queries.Add("ALTER TABLE checks_header ADD COLUMN sent_to_processing_center smallint;  ALTER TABLE checks_header ALTER COLUMN sent_to_processing_center SET DEFAULT 0;");
-            //queries.Add("ALTER TABLE public.checks_header ADD COLUMN id_transaction character varying(10) COLLATE pg_catalog.default; COMMENT ON COLUMN public.checks_header.id_transaction IS 'Номер транзакции в процессинговом центре бонусной программы';");
-            //queries.Add("ALTER TABLE public.checks_header ADD COLUMN id_transaction_sale character varying(10) COLLATE pg_catalog.default;COMMENT ON COLUMN public.checks_header.id_transaction_sale IS 'Колонка ид транзакции документа продажи на основании которого вводится возврат'; ");
-            //queries.Add("ALTER TABLE checks_header ADD COLUMN clientInfo_vatin character varying(12);COMMENT ON COLUMN checks_header.clientInfo_vatin IS 'Инн покупателя при возврате';");
-            //queries.Add("ALTER TABLE checks_header ADD COLUMN clientInfo_name character varying(200);COMMENT ON COLUMN checks_header.clientInfo_name IS 'Наименования покупателя при возврате';");
-            ////queries.Add("ALTER TABLE public.checks_header ADD COLUMN cardTrack2 character varying(36) COLLATE pg_catalog.default; COMMENT ON COLUMN public.checks_header.cardTrack2    IS 'Номер бонусной карты'");
-            ////queries.Add("ALTER TABLE public.checks_header ADD COLUMN phone character varying(12) COLLATE pg_catalog.default; COMMENT ON COLUMN public.checks_header.phone IS 'Номер телефона бонусной карты'");
-            //queries.Add("ALTER TABLE checks_header ALTER COLUMN client TYPE character varying(36)");
-            //queries.Add("ALTER TABLE public.tovar    ADD COLUMN its_marked smallint;UPDATE public.tovar SET its_marked=0;");
-            //queries.Add("ALTER TABLE public.checks_table    ADD COLUMN item_marker character varying(100)");
-            //queries.Add("ALTER TABLE public.checks_header   ADD COLUMN id_sale bigint");
-            //queries.Add("ALTER TABLE public.constants    ADD COLUMN print_m boolean;UPDATE public.constants	SET print_m=true;");
-            //queries.Add("CREATE TABLE public.client_with_changed_status_to_send(client character varying(10) COLLATE pg_catalog.default NOT NULL,date_change timestamp without time zone NOT NULL,new_phone_number character varying(10) COLLATE pg_catalog.default,   CONSTRAINT client_with_changed_status_to_send_pkey PRIMARY KEY (client) )WITH(    OIDS = FALSE)TABLESPACE pg_default;        ALTER TABLE public.client_with_changed_status_to_send OWNER to postgres");
-            //queries.Add("ALTER TABLE action_header ADD COLUMN gift_price numeric(10, 2); ALTER TABLE action_header ALTER COLUMN gift_price SET NOT NULL;");
-            //queries.Add("ALTER TABLE action_header ADD COLUMN gift_price numeric(10, 2);UPDATE public.action_header SET gift_price=0; ALTER TABLE action_header ALTER COLUMN gift_price SET NOT NULL;");
-            ////queries.Add("ALTER TABLE constants ADD COLUMN usn_income_out_come boolean; UPDATE public.constants SET usn_income_out_come=false;");
-            //queries.Add("ALTER TABLE checks_table ALTER COLUMN item_marker TYPE character varying(200)");
-            //queries.Add("CREATE TABLE deleted_items(num_doc bigint NOT NULL,num_cash smallint NOT NULL,date_time_start timestamp without time zone NOT NULL,date_time_action timestamp without time zone NOT NULL,tovar integer NOT NULL,quantity integer NOT NULL,type_of_operation smallint NOT NULL)WITH(    OIDS = FALSE)TABLESPACE pg_default;        ALTER TABLE public.deleted_items            OWNER to postgres");
-            //queries.Add("ALTER TABLE public.constants ADD COLUMN system_taxation smallint NOT NULL DEFAULT 0;");
-            //queries.Add("ALTER TABLE public.constants ADD COLUMN work_schema smallint NOT NULL DEFAULT 1; COMMENT ON COLUMN public.constants.work_schema IS 'Варианты работы программы 1-ЧД 2-ЕВА';");
-            //queries.Add("ALTER TABLE public.constants ADD COLUMN login_promo character varying(100) COLLATE pg_catalog.default;");
-            //queries.Add("ALTER TABLE clients ALTER COLUMN code TYPE varchar(13)");
-            //queries.Add("ALTER TABLE tovar ALTER COLUMN code TYPE bigint");
-            //queries.Add("ALTER TABLE sertificates ALTER COLUMN code TYPE bigint");
-            //queries.Add("ALTER TABLE sertificates ALTER COLUMN code_tovar TYPE bigint");
-            //queries.Add("ALTER TABLE checks_table ALTER COLUMN tovar_code TYPE bigint");
-            //queries.Add("ALTER TABLE barcode ALTER COLUMN tovar_code TYPE bigint");
-            //queries.Add("ALTER TABLE action_table ALTER COLUMN code_tovar TYPE bigint");
-            //queries.Add("ALTER TABLE action_header ALTER COLUMN code_tovar TYPE bigint");
-            //queries.Add("ALTER TABLE public.constants ADD COLUMN version_fn smallint; UPDATE public.constants SET version_fn=2");
-            //queries.Add("ALTER TABLE public.checks_header ADD COLUMN requisite smallint;");
-            //queries.Add("ALTER TABLE deleted_items ALTER COLUMN tovar TYPE bigint");
-            //queries.Add("ALTER TABLE public.checks_header ADD COLUMN viza_d smallint;");
-            //queries.Add("CREATE UNIQUE INDEX _clients_code_  ON clients  USING btree(code COLLATE pg_catalog.default);");
-            //queries.Add("CREATE TABLE public.roll_up_temp(code_tovar bigint,name_tovar character varying(200) COLLATE pg_catalog.default,    characteristic_guid character varying(36) COLLATE pg_catalog.default," +
-            //    "characteristic_name character varying(200) COLLATE pg_catalog.default,quantity integer,price numeric(10,2),price_at_a_discount numeric(10,2),sum numeric(10,2),sum_at_a_discount numeric(10,2)," +
-            //    "action_num_doc integer,action_num_doc1 integer,action_num_doc2 integer,item_marker character varying(200) COLLATE pg_catalog.default)WITH(OIDS = FALSE)TABLESPACE pg_default;" +
-            //    "ALTER TABLE public.roll_up_temp OWNER to postgres;");
-            //queries.Add("ALTER TABLE public.constants ADD COLUMN Enable_stock_processing_in_memory boolean;UPDATE public.constants	SET Enable_stock_processing_in_memory=false;");
-            //queries.Add("ALTER TABLE public.constants ADD COLUMN id_acquirer_terminal character varying(8) COLLATE pg_catalog.default;UPDATE public.constants	SET id_acquirer_terminal=''");
-            //queries.Add("ALTER TABLE public.constants ADD COLUMN ip_address_acquiring_terminal character varying(21) COLLATE pg_catalog.default;UPDATE public.constants	SET ip_address_acquiring_terminal=''");
-            //queries.Add("ALTER TABLE public.constants ADD COLUMN self_service_kiosk boolean;COMMENT ON COLUMN public.constants.self_service_kiosk IS 'Это киоск самообслуживания'; UPDATE public.constants	SET self_service_kiosk=false");
-            //queries.Add("ALTER TABLE public.constants ADD COLUMN one_monitors_connected boolean;UPDATE public.constants	SET one_monitors_connected=false");
-            //queries.Add("ALTER TABLE public.checks_header ADD COLUMN id_transaction_terminal character varying(18) COLLATE pg_catalog.default;");
-            //queries.Add("ALTER TABLE public.checks_header ADD COLUMN system_taxation smallint DEFAULT 0; COMMENT ON COLUMN public.checks_header.system_taxation IS 'Система налогообложения';");
-            //queries.Add("ALTER TABLE public.checks_header ADD COLUMN code_authorization_terminal character varying(8) COLLATE pg_catalog.default;COMMENT ON COLUMN public.checks_header.code_authorization_terminal IS 'Это служебное поле в ответе от терминала при оплате, его необходимо указывать при возврате ';");
-            //queries.Add("ALTER TABLE public.checks_header ADD COLUMN its_print_p boolean;COMMENT ON COLUMN public.checks_header.its_print_p IS 'Признако того что чек был нормально рапечатан на фискальном принтере по налогообложению патент.';");
-            //queries.Add("ALTER TABLE public.document_wil_be_printed ADD COLUMN tax_type smallint; COMMENT ON COLUMN public.document_wil_be_printed.tax_type IS 'Реквизит добавлен для 3 типа налогообложения';");
-            //queries.Add("DROP INDEX public.document_wil_be_printed_document_number_idx;");
-            //queries.Add("CREATE INDEX document_wil_be_printed_document_number_idx2    ON public.document_wil_be_printed USING btree    (document_number ASC NULLS LAST, tax_type ASC NULLS LAST)    TABLESPACE pg_default;");
-            //queries.Add("ALTER TABLE public.action_header ADD COLUMN kind smallint NOT NULL DEFAULT 0;");
-            //queries.Add("CREATE UNIQUE INDEX code_client_num_doc ON public.action_clients USING btree (code_client, num_doc); ALTER TABLE public.action_clients CLUSTER ON code_client_num_doc;");
-            //queries.Add("ALTER TABLE public.tovar ADD COLUMN its_excise smallint NOT NULL DEFAULT 0;COMMENT ON COLUMN public.tovar.its_excise IS '0 - обычный товар 1 - подакцизный товар';");
-            //queries.Add("UPDATE public.constants SET enable_stock_processing_in_memory=true");
-            //queries.Add("ALTER TABLE public.constants ADD COLUMN version2_marking boolean  DEFAULT true");
-            //queries.Add("ALTER TABLE public.checks_header ADD COLUMN cash_money1 numeric(10,2) DEFAULT 0");
-            //queries.Add("ALTER TABLE public.checks_header ADD COLUMN non_cash_money1 numeric(10,2) DEFAULT 0");
-            //queries.Add("ALTER TABLE public.checks_header    ADD COLUMN sertificate_money1 numeric(10,2) DEFAULT 0");
-            //queries.Add("ALTER TABLE public.checks_header    ADD COLUMN guid character varying(36) COLLATE pg_catalog.default NOT NULL DEFAULT ''::character varying");
-            //queries.Add("ALTER TABLE public.checks_table    ADD COLUMN guid character varying(36) COLLATE pg_catalog.default NOT NULL DEFAULT ''::character varying");
-            //queries.Add("ALTER TABLE public.clients ADD COLUMN notify_security smallint DEFAULT 0;");
+            List<string> queries = new List<string>();            
 
             queries.Add("ALTER TABLE public.clients ADD COLUMN reason_for_blocking character varying(500) COLLATE pg_catalog.default;");
             queries.Add("ALTER TABLE public.constants ADD COLUMN webservice_authorize boolean  DEFAULT false;");
@@ -685,6 +613,9 @@ namespace Cash8Avalon
             queries.Add("ALTER TABLE public.clients ADD COLUMN last_server_sync TIMESTAMP;");
             queries.Add("ALTER TABLE IF EXISTS public.constants ADD COLUMN offline boolean NOT NULL DEFAULT true;");
             queries.Add("ALTER TABLE IF EXISTS public.constants ADD COLUMN offline2 boolean NOT NULL DEFAULT true;");
+            queries.Add("CREATE INDEX IF NOT EXISTS _client_phone_pattern_ ON public.clients(phone text_pattern_ops);CREATE INDEX IF NOT EXISTS _clients_code_pattern_ ON public.clients(code text_pattern_ops);ANALYZE public.clients;");
+            queries.Add("CREATE TABLE IF NOT EXISTS public.client_usage(code varchar(13) PRIMARY KEY,    use_count     integer NOT NULL DEFAULT 0,    last_use_date timestamp)");
+
 
             // ==== Интернет-заказа: миграция структуры БД ====
 
@@ -752,7 +683,7 @@ namespace Cash8Avalon
                 END $$;
                 ";
 
-            // Добавляем в ваш список запросов
+            //Добавляем в ваш список запросов
             queries.Add(migrationQuery);
 
 
@@ -770,6 +701,170 @@ namespace Cash8Avalon
 
             await MessageBox.Show(" Дополнительные колонки добавлены ");
         }
+
+        // Добавление полей / реструктуризация базы данных.
+        // owner    — окно-владелец для сообщений (при старте программы не используется);
+        // progress — необязательный отчёт о ходе: (номер текущего запроса, всего запросов);
+        // silent   — true: никаких сообщений на экран (стартовый вызов, сообщения показывает check_exists_table).
+        public async Task AddField_Click(Window? owner = null, Action<int, int>? progress = null, bool silent = false)
+        {
+            List<string> queries = new List<string>();
+            queries.Add("ALTER TABLE public.clients ADD COLUMN reason_for_blocking character varying(500) COLLATE pg_catalog.default;");
+            queries.Add("ALTER TABLE public.constants ADD COLUMN webservice_authorize boolean  DEFAULT false;");
+            queries.Add("ALTER TABLE public.action_header ADD COLUMN sum1 numeric(12,2); COMMENT ON COLUMN public.action_header.sum1 IS 'Для 12 типа акций сумма по 2 списку';");
+            queries.Add("ALTER TABLE public.checks_header ADD COLUMN guid1 character varying(36) COLLATE pg_catalog.default;COMMENT ON COLUMN public.checks_header.guid1 IS 'Для печати чека по патенту';");
+            //queries.Add("ALTER TABLE public.constants ADD COLUMN static_guid_in_print boolean NOT NULL DEFAULT false;");
+            queries.Add("ALTER TABLE public.constants ADD COLUMN printing_using_libraries boolean DEFAULT false;COMMENT ON COLUMN public.constants.printing_using_libraries IS 'Печать с использованием библиотек';");
+            queries.Add("ALTER TABLE public.constants ADD COLUMN fn_sreial_port character varying(20) COLLATE pg_catalog.default;");
+            queries.Add("ALTER TABLE public.deleted_items ADD COLUMN guid character varying(36) COLLATE pg_catalog.default;");
+            queries.Add("ALTER TABLE public.checks_header ADD COLUMN payment_by_sbp boolean NOT NULL DEFAULT false;");
+            queries.Add("ALTER TABLE checks_header ALTER COLUMN id_transaction_terminal TYPE varchar(32);");
+            queries.Add("ALTER TABLE  public.constants ALTER COLUMN cdn_token TYPE character varying(36);");
+            queries.Add("ALTER TABLE public.constants ADD COLUMN cdn_token character varying(36) COLLATE pg_catalog.default;");
+            queries.Add("ALTER TABLE public.constants ADD COLUMN enable_cdn_markers boolean DEFAULT false;");
+            queries.Add("ALTER TABLE checks_header ALTER COLUMN autor TYPE bigint;");
+            queries.Add("ALTER TABLE users ALTER COLUMN code TYPE bigint;");
+            queries.Add("ALTER TABLE public.clients DROP CONSTRAINT clients_discount_types_code_fkey");
+            queries.Add("ALTER TABLE public.clients DROP COLUMN discount_types_code");
+            queries.Add("CREATE INDEX _client_phone_ ON public.clients USING btree(phone COLLATE pg_catalog.default ASC NULLS LAST) TABLESPACE pg_default;");
+            queries.Add("CREATE INDEX _time_event_ ON public.logs USING btree (time_event ASC NULLS LAST) TABLESPACE pg_default;");
+            queries.Add("ALTER TABLE public.logs ALTER COLUMN description TYPE text COLLATE pg_catalog.default;");
+            //ALTER TABLE имя_таблицы ALTER COLUMN имя_столбца TYPE text;
+            queries.Add("ALTER TABLE checks_header ALTER COLUMN autor TYPE character varying (12) USING autor::character varying(12);");
+            queries.Add("ALTER TABLE users ALTER COLUMN code TYPE character varying (12) USING code::character varying(12);");
+            queries.Add("ALTER TABLE public.tovar ADD COLUMN cdn_check boolean NOT NULL DEFAULT false;");
+            queries.Add("ALTER TABLE public.checks_table ALTER COLUMN quantity TYPE numeric(10, 3);");
+            queries.Add("ALTER TABLE public.tovar ADD COLUMN fractional boolean NOT NULL DEFAULT false;");
+            queries.Add("ALTER TABLE public.deleted_items ADD COLUMN autor character varying(12) COLLATE pg_catalog.default;");
+            queries.Add("ALTER TABLE public.deleted_items ADD COLUMN reason character varying(50) COLLATE pg_catalog.default;");
+            queries.Add("ALTER TABLE public.constants ADD COLUMN scale_serial_port character varying(20) COLLATE pg_catalog.default");
+            queries.Add("ALTER TABLE public.constants ADD COLUMN get_weight_automatically boolean DEFAULT false;");
+            queries.Add("ALTER TABLE public.constants RENAME COLUMN fn_sreial_port TO fn_serial_port;");
+            queries.Add("ALTER TABLE public.constants ADD COLUMN variant_connect_fn smallint NOT NULL DEFAULT 0;");
+            queries.Add("ALTER TABLE public.constants ADD COLUMN fn_ipaddr character varying(20) COLLATE pg_catalog.default;");
+            queries.Add("ALTER TABLE checks_header ALTER COLUMN id_sale TYPE character varying(36) USING id_sale::character varying(36)");
+            queries.Add("ALTER TABLE public.constants ADD COLUMN acquiring_bank smallint DEFAULT 0;");
+            queries.Add("ALTER TABLE public.constants ADD COLUMN do_not_prompt_marking_code boolean NOT NULL DEFAULT false; COMMENT ON COLUMN public.constants.do_not_prompt_marking_code IS 'Не запрашивать код марикровки';");
+            queries.Add("CREATE TABLE IF NOT EXISTS public.cdn_log (num_cash smallint NOT NULL,date timestamp without time zone NOT NULL,cdn_answer character varying COLLATE pg_catalog.default NOT NULL,numdoc character varying COLLATE pg_catalog.default,is_sent smallint DEFAULT 0)WITH(    OIDS = FALSE)TABLESPACE pg_default;        ALTER TABLE public.cdn_log            OWNER to postgres; COMMENT ON COLUMN public.cdn_log.is_sent    IS '0 - не отправлен 1 - отправлен'; ");
+            queries.Add("ALTER TABLE public.cdn_log ADD COLUMN mark character varying(300) COLLATE pg_catalog.default;");
+            queries.Add("ALTER TABLE public.cdn_log ADD COLUMN status smallint NOT NULL DEFAULT 0;COMMENT ON COLUMN public.cdn_log.status IS '1 - Ответ от cdn 2 - Отладочная информация 3 - Ошибка при работе с CDN';");
+            queries.Add("CREATE TABLE IF NOT EXISTS public.cdn_cash(host character varying(100) COLLATE pg_catalog.default,latensy bigint,date timestamp without time zone)WITH(OIDS = FALSE)TABLESPACE pg_default; ALTER TABLE public.cdn_cash OWNER to postgres;");
+            queries.Add("ALTER TABLE public.constants ADD COLUMN constant_conversion_to_kilograms integer NOT NULL DEFAULT 0;");
+            queries.Add("CREATE TABLE IF NOT EXISTS public.errors_log(error_message text COLLATE pg_catalog.default,date_time_record timestamp without time zone,num_doc bigint,method_name character varying(255) COLLATE pg_catalog.default,description character varying(255) COLLATE pg_catalog.default)WITH(OIDS = FALSE)TABLESPACE pg_default;ALTER TABLE public.errors_log OWNER to postgres;");
+            queries.Add("ALTER TABLE public.tovar ADD COLUMN refusal_of_marking boolean NOT NULL DEFAULT false;");
+            queries.Add("CREATE INDEX idx_action_table_doc_tovar_list ON public.action_table USING btree(num_doc ASC NULLS LAST, code_tovar ASC NULLS LAST, num_list ASC NULLS LAST) TABLESPACE pg_default; ALTER TABLE public.action_table CLUSTER ON idx_action_table_doc_tovar_list;");
+            queries.Add("ALTER TABLE public.barcode ALTER COLUMN barcode TYPE character(14);");
+            queries.Add("ALTER TABLE public.action_header ADD COLUMN picture text COLLATE pg_catalog.default");
+            queries.Add("ALTER TABLE public.checks_header ALTER COLUMN action_num_doc TYPE integer[] USING ARRAY[action_num_doc]::integer[]");
+            queries.Add("ALTER TABLE IF EXISTS public.advertisement ADD COLUMN picture text COLLATE pg_catalog.default");
+            queries.Add("ALTER TABLE IF EXISTS public.constants ADD COLUMN nds_ip smallint DEFAULT 0; COMMENT ON COLUMN public.constants.nds_ip IS 'Ставка ндс для ИП у которого превышен порог нулевого ндс';");
+            queries.Add("ALTER TABLE IF EXISTS public.users    ADD COLUMN fiscals_forbidden boolean NOT NULL DEFAULT false;");
+            queries.Add("ALTER TABLE IF EXISTS public.tovar ADD COLUMN rr_not_control_owner boolean NOT NULL DEFAULT false;");
+            queries.Add("ALTER TABLE public.cdn_log ALTER COLUMN date TYPE timestamp(3) without time zone;");
+            queries.Add("CREATE TABLE IF NOT EXISTS public.open_close_shop (open timestamp without time zone NOT NULL, close timestamp without time zone, date date NOT NULL) TABLESPACE pg_default; ALTER TABLE IF EXISTS public.open_close_shop OWNER to postgres;");
+            queries.Add("ALTER TABLE IF EXISTS public.open_close_shop ADD COLUMN its_sent boolean NOT NULL DEFAULT false;");
+            queries.Add("ALTER TABLE IF EXISTS public.constants ADD COLUMN ip_adress_local_ch_z character varying(15) COLLATE pg_catalog.default");
+            queries.Add("ALTER TABLE IF EXISTS public.constants ADD COLUMN kitchen_print character varying(50) COLLATE pg_catalog.default;COMMENT ON COLUMN public.constants.kitchen_print IS 'Адрес/имя кухонного принтера';");
+            queries.Add("ALTER TABLE IF EXISTS public.checks_header ADD COLUMN kitchen_print boolean NOT NULL DEFAULT false;");
+            queries.Add("ALTER TABLE IF EXISTS public.constants ADD COLUMN piot_url character varying(200) COLLATE pg_catalog.default;");
+            queries.Add("ALTER TABLE IF EXISTS public.constants ADD COLUMN IF NOT EXISTS include_piot boolean NOT NULL DEFAULT false;");
+            queries.Add("ALTER TABLE public.errors_log    ADD COLUMN cash_desk_number smallint;");
+            queries.Add("ALTER TABLE public.constants ADD COLUMN last_date_reset_bonus_clients TIMESTAMP;");
+            queries.Add("ALTER TABLE public.clients ADD COLUMN last_server_sync TIMESTAMP;");
+            queries.Add("ALTER TABLE IF EXISTS public.constants ADD COLUMN offline boolean NOT NULL DEFAULT true;");
+            queries.Add("ALTER TABLE IF EXISTS public.constants ADD COLUMN offline2 boolean NOT NULL DEFAULT true;");
+            queries.Add("CREATE INDEX IF NOT EXISTS _client_phone_pattern_ ON public.clients(phone text_pattern_ops);CREATE INDEX IF NOT EXISTS _clients_code_pattern_ ON public.clients(code text_pattern_ops);ANALYZE public.clients;");
+            queries.Add("CREATE TABLE IF NOT EXISTS public.client_usage(code varchar(13) PRIMARY KEY,    use_count     integer NOT NULL DEFAULT 0,    last_use_date timestamp)");
+
+
+            // ==== Интернет-заказа: миграция структуры БД ====
+
+            // ШАПКА ЧЕКА
+            queries.Add("ALTER TABLE public.checks_header ADD COLUMN IF NOT EXISTS order_state smallint NOT NULL DEFAULT 0; COMMENT ON COLUMN public.checks_header.order_state IS '0 - обычный чек 1 - ожидающий интернет-заказ 2 - выполненный интернет-заказ';");
+            queries.Add("ALTER TABLE public.checks_header ADD COLUMN IF NOT EXISTS order_id bigint; COMMENT ON COLUMN public.checks_header.order_id IS 'Номер интернет-заказа на ЦС. NULL = не заказ';");
+            // защита от повторной загрузки одного заказа с ЦС
+            queries.Add("CREATE UNIQUE INDEX IF NOT EXISTS ux_checks_header_order_id ON checks_header(order_id) WHERE order_id IS NOT NULL;");
+            // отбор ожидающих заказов
+            queries.Add("CREATE INDEX IF NOT EXISTS ix_checks_header_waiting ON checks_header(order_state) WHERE order_state = 1;");
+            // СТРОКИ ЧЕКА
+            queries.Add("ALTER TABLE public.checks_table ADD COLUMN IF NOT EXISTS is_added_to_order_on_cash boolean NOT NULL DEFAULT false; COMMENT ON COLUMN public.checks_table.is_added_to_order_on_cash IS 'Строка добавлена к заказу на кассе, отсутствовала в исходном заказе с ЦС';");
+
+            queries.Add("ALTER TABLE IF EXISTS public.checks_header ADD COLUMN extra boolean NOT NULL DEFAULT false;");
+            queries.Add("CREATE INDEX IF NOT EXISTS idx_sertificates_lookup ON sertificates(code, code_tovar);");
+            queries.Add("ALTER TABLE checks_header ALTER COLUMN comment TYPE character varying(50);");
+            //            Блок по созданию индексов для проверки кодов маркировки при офлайн проверке корректности кодов маркировки
+            //            --Индекс на коде маркировки
+            queries.Add("CREATE INDEX idx_checks_table_marker ON checks_table(item_marker);");
+            //            --Составной индекс для быстрого поиска по продажам
+            queries.Add("CREATE INDEX idx_checks_header_sales ON checks_header(guid, check_type, its_deleted) WHERE check_type = 0 AND its_deleted = 0;");
+            //            --Индекс для возвратов
+            queries.Add("CREATE INDEX idx_checks_header_returns ON checks_header(guid, check_type, its_deleted)WHERE check_type = 1 AND its_deleted = 0;");
+            //            --Оптимальный индекс для JOIN запросов
+            queries.Add("CREATE INDEX idx_checks_header_active ON checks_header(guid, check_type, its_deleted);");
+            //            --Частичный индекс для активных чеков
+            queries.Add("CREATE INDEX idx_active_checks ON checks_header(its_deleted, check_type, guid)WHERE its_deleted = 0;");
+
+            // Формируем один большой запрос с логикой внутри
+            string migrationQuery = @"
+                DO $$ BEGIN
+                    -- 1. Проверяем: если колонка существует и её тип НЕ ARRAY (значит старая версия)
+                    IF EXISTS (
+                        SELECT 1 
+                        FROM information_schema.columns 
+                        WHERE table_name = 'constants' 
+                        AND column_name = 'path_for_web_service' 
+                        AND data_type != 'ARRAY'
+                    ) THEN
+                        -- Удаляем старую колонку
+                        EXECUTE 'ALTER TABLE constants DROP COLUMN path_for_web_service';
+                    END IF;
+
+                    -- 2. Проверяем: если колонки нет (удалили или никогда не было)
+                    IF NOT EXISTS (
+                        SELECT 1 
+                        FROM information_schema.columns 
+                        WHERE table_name = 'constants' 
+                        AND column_name = 'path_for_web_service'
+                    ) THEN
+                        -- Создаем новую колонку типа TEXT[]
+                        EXECUTE 'ALTER TABLE constants ADD COLUMN path_for_web_service TEXT[]';
+                    END IF;
+
+                    -- 3. Если данные в колонке пустые (NULL), заполняем дефолтными адресами
+                    -- Это безопасно: если адреса уже есть, они не перезапишутся
+                    UPDATE constants 
+                    SET path_for_web_service = ARRAY[
+                        'http://ch1.sd2.com.ru/DiscountSystem/ds.asmx',
+                        'http://ch2.sd2.com.ru/DiscountSystem/ds.asmx',
+                        'http://ch3.sd2.com.ru/DiscountSystem/ds.asmx'
+                    ]
+                    WHERE path_for_web_service IS NULL;
+
+                END $$;
+                ";
+
+            //Добавляем в ваш список запросов
+            queries.Add(migrationQuery);
+
+            int total = queries.Count;
+
+            // Вся работа с БД — в фоновом потоке, чтобы спиннер крутился и интерфейс не «залипал».
+            await Task.Run(() =>
+            {
+                for (int i = 0; i < total; i++)
+                {
+                    if (progress != null) progress(i + 1, total);
+                    append_column(queries[i]);
+                }
+            });
+
+            if (!silent)
+            {
+                // Ручной вызов из окна настроек — показываем итог.
+                await MessageBox.Show("Реструктуризация базы данных успешно завершена", "Реструктуризация", owner);
+            }
+        }
+
 
         // Этот метод обрабатывает клик по кнопке ВНУТРИ окна настроек (из XAML)
         private async void AddField_Button_Click(object? sender, RoutedEventArgs e)

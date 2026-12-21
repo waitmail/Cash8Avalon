@@ -62,7 +62,7 @@ namespace Cash8Avalon
             Dispatcher.UIThread.UnhandledException += OnUIThreadException;
 
             // Отключаем валидацию
-            DisableAvaloniaDataAnnotationValidation();
+            //DisableAvaloniaDataAnnotationValidation();
 
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
             {
@@ -126,16 +126,16 @@ namespace Cash8Avalon
         /// POS-приложение использует собственную логику проверки данных,
         /// чтобы избежать конфликтов и лишних визуальных эффектов (красные рамки).
         /// </summary>
-        private void DisableAvaloniaDataAnnotationValidation()
-        {
-            // Находим и удаляем именно плагин валидации через DataAnnotations
-            var dataAnnotationsValidator = BindingPlugins.DataValidators
-                .FirstOrDefault(v => v.GetType().Name.Contains("DataAnnotations"));
+        //private void DisableAvaloniaDataAnnotationValidation()
+        //{
+        //    // Находим и удаляем именно плагин валидации через DataAnnotations
+        //    var dataAnnotationsValidator = BindingPlugins.DataValidators
+        //        .FirstOrDefault(v => v.GetType().Name.Contains("DataAnnotations"));
 
-            if (dataAnnotationsValidator != null)
-            {
-                BindingPlugins.DataValidators.Remove(dataAnnotationsValidator);
-            }
-        }
+        //    if (dataAnnotationsValidator != null)
+        //    {
+        //        BindingPlugins.DataValidators.Remove(dataAnnotationsValidator);
+        //    }
+        //}
     }
 }

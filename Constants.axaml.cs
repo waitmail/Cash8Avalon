@@ -2,22 +2,25 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Newtonsoft.Json;
 using Npgsql;
+using QRCoder;
 using System;
 using System.Data;
 using System.Drawing;
 using System.IO;
 using System.IO.Ports;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using Newtonsoft.Json;
-using QRCoder;
 using FontFamily = Avalonia.Media.FontFamily;
 using Image = Avalonia.Controls.Image;
 
@@ -127,8 +130,8 @@ namespace Cash8Avalon
             }
 
             this.Opened += Constants_Opened;
-        }
-        
+        }        
+
         /// <summary>
         /// Открытие окна: асинхронная проверка чеков за сегодня.
         /// Кнопки блокируются только если чеки записаны (или БД недоступна — fail-safe метода).
@@ -273,28 +276,7 @@ namespace Cash8Avalon
             {
                 Console.WriteLine($"Ошибка при загрузке портов: {ex.Message}");
             }
-        }
-
-        // private void SubscribeToEvents()
-        // {
-        //     var writeButton = this.FindControl<Button>("write");
-        //     var closeButton = this.FindControl<Button>("btnCloseBottom");
-        //     var btnGetWeight = this.FindControl<Button>("btn_get_weight");
-        //     var btnTestConnection = this.FindControl<Button>("btn_test_connection");
-        //     var btnStatus = this.FindControl<Button>("btn_status");
-        //     var comboBoxVariantConnectFn = this.FindControl<ComboBox>("comboBox_variant_connect_fn");
-        //
-        //     if (writeButton != null) writeButton.Click += Write_Click;
-        //     if (closeButton != null) closeButton.Click += Close_Click;
-        //     if (btnGetWeight != null) btnGetWeight.Click += Btn_get_weight_Click;
-        //     if (btnTestConnection != null) btnTestConnection.Click += Btn_test_connection_Click;
-        //     if (btnStatus != null) btnStatus.Click += Btn_status_Click;
-        //
-        //     if (comboBoxVariantConnectFn != null)
-        //     {
-        //         comboBoxVariantConnectFn.SelectionChanged += ComboBox_variant_connect_fn_SelectionChanged;
-        //     }
-        // }
+        }      
         
                 private void SubscribeToEvents()
         {
@@ -316,18 +298,24 @@ namespace Cash8Avalon
                 comboBoxVariantConnectFn.SelectionChanged += ComboBox_variant_connect_fn_SelectionChanged;
             }
 
-            // ✅ НОВОЕ: Связывание чекбоксов Офлайн и Офлайн2
+            // НОВОЕ: Связывание чекбоксов Офлайн и Офлайн2
             var checkBoxOffline = this.FindControl<CheckBox>("checkBox_offline");
             var checkBoxOffline2 = this.FindControl<CheckBox>("checkBox_offline2");
 
             if (checkBoxOffline2 != null)
             {
-                // Если пользователь ставит галочку на Офлайн2, автоматически ставим Офлайн
-                checkBoxOffline2.Checked += (s, e) =>
+                // Если пользователь ставит галочку на Офлайн2, автоматически ставим Офлайн.
+                // Avalonia 12: вместо Checked/Unchecked — единое IsCheckedChanged (срабатывает
+                // и на установку, и на снятие), поэтому условие "только при установке"
+                // переносим внутрь обработчика.
+                checkBoxOffline2.IsCheckedChanged += (s, e) =>
                 {
-                    if (checkBoxOffline != null && checkBoxOffline.IsChecked != true)
+                    if (checkBoxOffline2.IsChecked == true)
                     {
-                        checkBoxOffline.IsChecked = true;
+                        if (checkBoxOffline != null && checkBoxOffline.IsChecked != true)
+                        {
+                            checkBoxOffline.IsChecked = true;
+                        }
                     }
                 };
             }
@@ -335,12 +323,16 @@ namespace Cash8Avalon
             if (checkBoxOffline != null)
             {
                 // Если пользователь снимает галочку с Офлайн, автоматически снимаем с Офлайн2
-                // (потому что Офлайн2 не может быть включен, если обычный Офлайн выключен)
-                checkBoxOffline.Unchecked += (s, e) =>
+                // (Офлайн2 не может быть включен, если обычный Офлайн выключен).
+                // Аналогично: реагируем только на снятие галочки.
+                checkBoxOffline.IsCheckedChanged += (s, e) =>
                 {
-                    if (checkBoxOffline2 != null && checkBoxOffline2.IsChecked == true)
+                    if (checkBoxOffline.IsChecked != true)
                     {
-                        checkBoxOffline2.IsChecked = false;
+                        if (checkBoxOffline2 != null && checkBoxOffline2.IsChecked == true)
+                        {
+                            checkBoxOffline2.IsChecked = false;
+                        }
                     }
                 };
             }
@@ -371,15 +363,50 @@ namespace Cash8Avalon
         {
             try
             {
-                // 1. Собираем данные 
+                // 1. Собираем данные
                 string guid = MainStaticClass.Code_Shop;
                 string nick = MainStaticClass.Nick_Shop;
 
                 if (string.IsNullOrEmpty(nick)) nick = "Shop";
 
-                // 2. Формируем JSON строку
+                // ★ СБОРКА 22 (планшет): в QR уезжают и настройки кассы —
+                //   система налогообложения (tax: 1=ОСН, 2/3=УСН Д-Р, 4/5=УСН
+                //   Доход; 3/5 — с патентом) и доп. НДС ИП (nds: 0/5/7).
+                //   Планшет сохранит их при настройке/пересканировании и
+                //   будет печатать чеки с теми же признаками, что эта касса. ★
+                int systemTaxation = 0;
+                int ndsIp = 0;
+                try
+                {
+                    NpgsqlConnection taxConn = MainStaticClass.NpgsqlConn();
+                    taxConn.Open();
+                    using (NpgsqlCommand taxCmd = new NpgsqlCommand(
+                        "SELECT system_taxation, nds_ip FROM constants LIMIT 1", taxConn))
+                    using (NpgsqlDataReader taxReader = taxCmd.ExecuteReader())
+                    {
+                        if (taxReader.Read())
+                        {
+                            if (taxReader["system_taxation"] != DBNull.Value)
+                                int.TryParse(taxReader["system_taxation"].ToString(), out systemTaxation);
+                            if (taxReader["nds_ip"] != DBNull.Value)
+                                int.TryParse(taxReader["nds_ip"].ToString(), out ndsIp);
+                        }
+                    }
+                    taxConn.Close();
+                }
+                catch { }
+
+                // ★ СБОРКА 22 (планшет), нормализация легаси nds_ip — как в
+                //   MainStaticClass.GetNdsIp: старый код настроек кассы писал
+                //   SelectedIndex (1="5%", 2="7%"), новый пишет сами ставки (5, 7).
+                //   Без этого легаси-база унесла бы в QR 1 или 2, планшет такое
+                //   значение не распознал бы и напечатал бы чек без тега НДС. ★
+                if (ndsIp == 1) ndsIp = 5;
+                else if (ndsIp == 2) ndsIp = 7;
+
+                // 2. Формируем JSON строку (СБОРКА 22: + tax, + nds)
                 long expireTime = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeSeconds();
-                string jsonString = $"{{\"guid\":\"{guid}\",\"nick\":\"{nick}\",\"exp\":{expireTime}}}";
+                string jsonString = $"{{\"guid\":\"{guid}\",\"nick\":\"{nick}\",\"exp\":{expireTime},\"tax\":{systemTaxation},\"nds\":{ndsIp}}}";
 
                 // 3. Шифруем
                 string encryptedBase64 = AesQrCrypto.Encrypt(jsonString);
@@ -400,14 +427,14 @@ namespace Cash8Avalon
                         // 6. Создаем окно с картинкой
                         var qrWindow = new Window
                         {
-                            Title = "QR-код для настройки планшета",
+                            Title = "QR-код для настройки планшета (СБОРКА 22: с налогообложением)",
                             Width = 320,
                             Height = 380,
                             WindowStartupLocation = WindowStartupLocation.CenterOwner,
                             Content = new Image
                             {
                                 Source = qrBitmap,
-                                Stretch = Avalonia.Media.Stretch.Uniform, // Явно указываем Stretch от Avalonia
+                                Stretch = Avalonia.Media.Stretch.Uniform,
                                 Margin = new Avalonia.Thickness(10)
                             }
                         };
@@ -419,11 +446,119 @@ namespace Cash8Avalon
             }
             catch (Exception ex)
             {
-                Console.WriteLine("Ошибка генерации: " + ex.Message);
+                // распаковываем обёртки
+                var real = ex;
+                while ((real is TargetInvocationException || real is AggregateException)
+                       && real.InnerException != null)
+                    real = real.InnerException;
+
+                string report = $"=== {DateTime.Now:yyyy-MM-dd HH:mm:ss} ===\n{real}\n\n";
+                try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "qr_error.log"), report); } catch { }
+
+                try { MessageBoxHelper.Show(real.ToString(), "Ошибка QR"); } catch { }
             }
         }
-        
-        
+
+
+        // private async void GenerateQrButton_Click(object sender, RoutedEventArgs e)
+        // {
+        //     LogQr("вход в обработчик GenerateQrButton_Click");
+        //
+        //     try
+        //     {
+        //         LogQr("шаг 0: показываю тестовый диалог");
+        //         await MessageBox.Show("Обработчик QR вызван, сборка v2", "Тест");
+        //         LogQr("шаг 0.1: тестовый диалог закрыт");
+        //
+        //         LogQr("шаг 1: читаем данные магазина");
+        //         string guid = MainStaticClass.Code_Shop;
+        //         string nick = MainStaticClass.Nick_Shop;
+        //         if (string.IsNullOrEmpty(nick)) nick = "Shop";
+        //
+        //         LogQr($"шаг 2: формируем JSON (guid={guid}, nick={nick})");
+        //         long expireTime = DateTimeOffset.UtcNow.AddMinutes(10).ToUnixTimeSeconds();
+        //         string jsonString = $"{{\"guid\":\"{guid}\",\"nick\":\"{nick}\",\"exp\":{expireTime}}}";
+        //
+        //         LogQr("шаг 3: шифрование");
+        //         string encryptedBase64 = AesQrCrypto.Encrypt(jsonString);
+        //
+        //         LogQr("шаг 4: генерация QR");
+        //         using (QRCodeGenerator qrGenerator = new QRCodeGenerator())
+        //         using (QRCodeData qrCodeData = qrGenerator.CreateQrCode(encryptedBase64, QRCodeGenerator.ECCLevel.Q))
+        //         using (PngByteQRCode qrCode = new PngByteQRCode(qrCodeData))
+        //         {
+        //             byte[] qrCodeImage = qrCode.GetGraphic(20);
+        //
+        //             LogQr("шаг 5: Bitmap");
+        //             Avalonia.Media.Imaging.Bitmap qrBitmap;
+        //             using (var stream = new MemoryStream(qrCodeImage))
+        //                 qrBitmap = new Avalonia.Media.Imaging.Bitmap(stream);
+        //
+        //             LogQr("шаг 6: создание окна");
+        //             var qrWindow = new Window
+        //             {
+        //                 Title = "QR-код для настройки планшета",
+        //                 Width = 320,
+        //                 Height = 380,
+        //                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        //                 Content = new Image
+        //                 {
+        //                     Source = qrBitmap,
+        //                     Stretch = Avalonia.Media.Stretch.Uniform,
+        //                     Margin = new Avalonia.Thickness(10)
+        //                 }
+        //             };
+        //
+        //             LogQr("шаг 7: ShowDialog");
+        //             await qrWindow.ShowDialog(this);
+        //             LogQr("готово: окно закрыто, ошибок нет");
+        //         }
+        //     }
+        //     catch (Exception ex)
+        //     {
+        //         var real = ex;
+        //         while ((real is TargetInvocationException || real is AggregateException)
+        //                && real.InnerException != null)
+        //             real = real.InnerException;
+        //
+        //         LogQr("ОШИБКА:\n" + real);
+        //
+        //         try
+        //         {
+        //             await MessageBox.Show(real.ToString(), "Ошибка QR");
+        //         }
+        //         catch (Exception ex2)
+        //         {
+        //             LogQr("не удалось показать диалог ошибки: " + ex2);
+        //         }
+        //     }
+        // }
+        //
+        // // Вспомогательный логгер — после починки можно удалить вместе с вызовами
+        // private static void LogQr(string message)
+        // {
+        //     string line = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}\n";
+        //
+        //     // Пишем в папку программы; если она недоступна на запись — в /tmp
+        //     try
+        //     {
+        //         File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "qr_debug.log"), line);
+        //         return;
+        //     }
+        //     catch
+        //     {
+        //     }
+        //
+        //     try
+        //     {
+        //         File.AppendAllText(Path.Combine(Path.GetTempPath(), "qr_debug.log"), line);
+        //     }
+        //     catch
+        //     {
+        //     }
+        // }
+
+
 
         /// <summary>
         /// Записаны ли уже чеки за сегодня.
@@ -1017,14 +1152,43 @@ namespace Cash8Avalon
 
                 MessageBoxResult result = await MessageBox.Show("Для применения новых параметров программа будет закрыта.", "", MessageBoxButton.OK, MessageBoxType.Info, this);
 
-                if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktopLifetime)
+                // Выход только через штатный механизм: закрываем ГЛАВНОЕ окно.
+                // MainWindow_Closing сам покажет splash «Завершение работы», выполнит выгрузку
+                // (с таймаутом 25 сек), закроет остальные окна и повторно закроет главное окно.
+                // При закрытии последнего окна приложение завершится само
+                // (ShutdownMode.OnLastWindowClose — режим по умолчанию).
+                //
+                // lifetime.Shutdown() здесь применять НЕЛЬЗЯ: он закрывает все окна принудительно
+                // (e.Cancel игнорируется) и сразу останавливает диспетчер, поэтому асинхронное
+                // завершение работы в MainWindow_Closing не выполняется — splash зависает в панели задач.
+                Dispatcher.UIThread.Post(() =>
                 {
-                    desktopLifetime.Shutdown();
-                }
-                else
-                {
-                    Environment.Exit(0);
-                }
+                    try
+                    {
+                        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktopLifetime)
+                        {
+                            var mainWindow = desktopLifetime.MainWindow;
+                            if (mainWindow != null)
+                            {
+                                mainWindow.Close(); // штатный путь через MainWindow_Closing
+                            }
+                            else
+                            {
+                                // Главное окно уже отсутствует — просто завершаем приложение
+                                desktopLifetime.Shutdown();
+                            }
+                        }
+                        else
+                        {
+                            Environment.Exit(0);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.Error.WriteLine($"[Exit] {ex.Message}");
+                        Environment.Exit(1); // последняя линия обороны: кассир не должен остаться с мертвым приложением
+                    }
+                }, DispatcherPriority.Background);
             }
             catch (NpgsqlException ex)
             {

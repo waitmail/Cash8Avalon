@@ -1876,7 +1876,7 @@ namespace Cash8Avalon
                 dialog.call_type = 1;
                 dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
                 dialog.CanResize = false;
-                dialog.SystemDecorations = SystemDecorations.None;
+                dialog.SystemDecorations = WindowDecorations.None;
                 dialog.Topmost = true;
 
                 result = await dialog.ShowModalBlocking(cc);
@@ -1920,7 +1920,7 @@ namespace Cash8Avalon
                 dialog.call_type = 1;
                 dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
                 dialog.CanResize = false;
-                dialog.SystemDecorations = SystemDecorations.None;
+                dialog.SystemDecorations = WindowDecorations.None;
                 dialog.Topmost = true;
 
                 result = await dialog.ShowModalBlocking(cc);

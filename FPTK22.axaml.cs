@@ -73,12 +73,12 @@ public partial class FPTK22 : Window
         }
     }
 
-    private void get_fiscall_info()
+    private async Task get_fiscall_info()
     {
         PrintingUsingLibraries printing = new PrintingUsingLibraries();
         var fnInfo = this.FindControl<TextBox>("txtB_fn_info");
         if (fnInfo != null)
-            fnInfo.Text = printing.getFiscallInfo();
+            fnInfo.Text = await printing.getFiscallInfo();
     }
 
     private void CloseButton_Click(object sender, RoutedEventArgs e)
@@ -107,7 +107,7 @@ public partial class FPTK22 : Window
                 await MessageBox.Show("Произошла ошибка при поиске контрола", "Проверки при печати", this);
                 return;
             }
-            sumIncassTextBox.Text = printing.getCasheSumm().ToString();
+            sumIncassTextBox.Text = (await printing.getCasheSumm()).ToString();
         }
     }
 
@@ -792,7 +792,7 @@ public partial class FPTK22 : Window
         txtBOfdExchangeStatus.Text = "Проверка ...";
 
         PrintingUsingLibraries printing = new PrintingUsingLibraries();
-        string status = printing.ofdExchangeStatus();
+        string status = await printing.ofdExchangeStatus();
 
         txtBOfdExchangeStatus.Text = status;
     }

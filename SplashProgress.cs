@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -30,7 +31,8 @@ namespace Cash8Avalon
         public string AccentBackgroundHex { get; set; } = "#E3F2FD";
 
         /// <summary>Рамки окна. None — стартовые заставки с тенью, BorderOnly — как у окна завершения работы.</summary>
-        public SystemDecorations Decorations { get; set; } = SystemDecorations.None;
+        //public SystemDecorations Decorations { get; set; } = SystemDecorations.None;
+        public WindowDecorations Decorations { get; set; } = WindowDecorations.None;
 
         /// <summary>Рисовать белую подложку с синей рамкой и тенью (стиль стартовых заставок).</summary>
         public bool ShowShadow { get; set; } = true;
@@ -49,9 +51,18 @@ namespace Cash8Avalon
     /// </summary>
     public sealed class SplashProgress : IDisposable
     {
+        /// <summary>
+        /// Векторная геометрия иконки-секундомера (Material Icons "timer", viewBox 24x24).
+        /// Рисуется через Path и не зависит от установленных шрифтов:
+        /// эмодзи U+23F1 отсутствует в DejaVu/Noto на Linux и отображалось квадратиком.
+        /// </summary>
+        private const string TimerIconGeometry =
+            "M15 1H9v2h6V1zm-2 13h-2V8h2v6zm6.03-6.61l1.42-1.42c-.43-.51-.9-.99-1.41-1.41l-1.42 1.42C16.07 4.74 14.12 4 12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9 9-4.03 9-9c0-2.12-.74-4.07-1.97-5.61zM12 20c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z";
+
         private readonly SplashProgressOptions _options;
         private readonly Window _window;
         private readonly TextBlock _messageText;
+        private readonly Path _timerIcon;
         private readonly TextBlock _timerText;
         private readonly ProgressBar _progressBar;
         private readonly StackPanel _dotsPanel;
@@ -80,6 +91,8 @@ namespace Cash8Avalon
                 _window.Background = null; // фон дает белая подложка с тенью
             }
 
+            var accentBrush = new SolidColorBrush(Color.Parse(_options.AccentHex));
+
             _messageText = new TextBlock
             {
                 Text = _options.InitialMessage,
@@ -89,22 +102,44 @@ namespace Cash8Avalon
                 MaxWidth = 400
             };
 
+            // Иконка-секундомер: векторный Path вместо эмодзи U+23F1,
+            // которого нет в шрифтах Linux (там он отображался квадратиком)
+            _timerIcon = new Path
+            {
+                Data = Geometry.Parse(TimerIconGeometry),
+                Width = 16,
+                Height = 16,
+                Stretch = Stretch.Uniform,
+                Fill = accentBrush,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
             _timerText = new TextBlock
             {
-                Text = "⏱ 0 сек",
+                Text = "0 сек",
                 FontSize = 16,
                 FontWeight = FontWeight.Bold,
-                Foreground = new SolidColorBrush(Color.Parse(_options.AccentHex)),
+                Foreground = accentBrush,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            // Строка таймера: иконка + текст в одной горизонтальной панели
+            var timerPanel = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
                 HorizontalAlignment = HorizontalAlignment.Center,
+                Spacing = 6,
                 Margin = new Thickness(0, 5, 0, 5)
             };
+            timerPanel.Children.Add(_timerIcon);
+            timerPanel.Children.Add(_timerText);
 
             _progressBar = new ProgressBar
             {
                 Width = 300,
                 Height = 8,
                 IsIndeterminate = true,
-                Foreground = new SolidColorBrush(Color.Parse(_options.AccentHex)),
+                Foreground = accentBrush,
                 Background = new SolidColorBrush(Color.Parse(_options.AccentBackgroundHex)),
                 Margin = new Thickness(0, 5, 0, 5),
                 HorizontalAlignment = HorizontalAlignment.Center
@@ -118,7 +153,7 @@ namespace Cash8Avalon
                     Width = 8,
                     Height = 8,
                     CornerRadius = new CornerRadius(4),
-                    Background = new SolidColorBrush(Color.Parse(_options.AccentHex)),
+                    Background = accentBrush,
                     Opacity = 0.3
                 });
             }
@@ -126,7 +161,7 @@ namespace Cash8Avalon
             var contentPanel = new StackPanel { Margin = new Thickness(30), Spacing = 15, HorizontalAlignment = HorizontalAlignment.Center };
             contentPanel.Children.Add(new TextBlock { Text = _options.HeaderText ?? _options.Title, FontSize = 18, FontWeight = FontWeight.Bold, HorizontalAlignment = HorizontalAlignment.Center });
             contentPanel.Children.Add(_messageText);
-            contentPanel.Children.Add(_timerText);
+            contentPanel.Children.Add(timerPanel);
             contentPanel.Children.Add(_progressBar);
             contentPanel.Children.Add(_dotsPanel);
 
@@ -160,7 +195,7 @@ namespace Cash8Avalon
             if (_stopwatch.IsRunning)
             {
                 var elapsed = _stopwatch.Elapsed;
-                _timerText.Text = $"⏱ {elapsed.Seconds}.{elapsed.Milliseconds / 100} сек";
+                _timerText.Text = $"{elapsed.Seconds}.{elapsed.Milliseconds / 100} сек";
                 _dotAnimationStep++;
                 for (int i = 0; i < _dotsPanel.Children.Count; i++)
                 {
@@ -208,6 +243,7 @@ namespace Cash8Avalon
         {
             _progressBar.IsIndeterminate = false;
             _timerText.Text = "Готово";
+            // _timerIcon.IsVisible = false; // раскомментируйте, если иконка рядом с "Готово" не нужна
             _uiTimer.Stop();
             _stopwatch.Stop();
         }
