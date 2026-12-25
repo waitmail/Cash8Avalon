@@ -198,6 +198,13 @@
 //        /// <summary>Защита от повторного входа в OnWindowClosing при дренаже.</summary>
 //        private bool _drainingBeforeClose = false;
 
+//        /// <summary>
+//        /// true — когда дренаж завершился и мы САМИ запросили финальный Close().
+//        /// Позволяет отличить свой финальный Close() от повторного крестика кассира
+//        /// во время дренажа: чужой — отменяем, свой — пропускаем.
+//        /// </summary>
+//        private bool _closeAfterDrainRequested = false;
+
 
 
 //        List<int> qr_code_lenght = new List<int>();
@@ -653,6 +660,10 @@
 //            this.Closed += OnClosed;
 //            this.Closing += OnWindowClosing;
 
+//            // Чёрный ящик: перехватчики необработанных исключений процесса.
+//            // Подписка защищена от повтора — сколько бы окон чека ни открыли.
+//            HookGlobalCrashHandlers();
+
 //            Console.WriteLine("=== Конструктор Cash_check завершен ===");
 //        }
 
@@ -663,26 +674,24 @@
 //        {
 //            StopFocusKeeper();
 
-//            // Повторный заход (после дренажа сами просим закрыться) — закрываем окончательно.
 //            // ★ _isDisposed здесь НЕ ставим: его выставит Cleanup() в OnClosed.
-//            // Раньше _isDisposed=true стояло здесь и в конце метода — из-за этого
-//            // Cleanup() всегда выходил по guard "if (_isDisposed) return;" и ни разу
-//            // не выполнял реальную очистку (таймеры, события, request.Abort, pay_form.cc).
 //            if (_drainingBeforeClose)
 //            {
+//                // Повторный крестик кассира во время дренажа — ОТМЕНЯЕМ.
+//                // Свой финальный Close() пропускаем через _closeAfterDrainRequested.
+//                if (!_closeAfterDrainRequested)
+//                {
+//                    e.Cancel = true;
+//                }
 //                return;
 //            }
 
-//            // Есть незавершённая фоновая запись чека — дожидаемся её (с лимитом),
-//            // чтобы не потерять последнюю позицию при закрытии окна.
-//            // ★ Ждём и промежуточные записи после скана, и ФИНАЛЬНУЮ запись из окна оплаты
-//            // (_lastWriteTask присваивается в Cash_check.it_is_paid).
+//            // Есть незавершённая фоновая запись чека — дожидаемся её (с лимитом).
 //            if (!_lastWriteTask.IsCompleted)
 //            {
 //                e.Cancel = true;
 //                _drainingBeforeClose = true;
 
-//                // Кассир должен понимать, почему окно «не закрывается».
 //                string titleBeforeDrain = this.Title;
 //                this.Title = "ЗАПИСЬ ЧЕКА В БАЗУ... окно закроется автоматически";
 
@@ -697,17 +706,21 @@
 //                    {
 //                        if (!drained)
 //                        {
-//                            // Запись не подтвердилась вовремя — сообщаем кассиру, что делать.
 //                            await ShowDrainNotConfirmedMessageAsync();
 //                        }
 
 //                        this.Title = titleBeforeDrain;
 
-//                        // Closing сработает ещё раз и уйдёт в ветку _drainingBeforeClose.
+//                        LogRing(drained
+//                            ? "ДРЕНАЖ ОК: чек №" + numdoc + " — запись подтверждена"
+//                            : "ДРЕНАЖ: чек №" + numdoc + " не подтверждён за " +
+//                              DrainReceiptWritesTimeoutMs + " мс");
+
+//                        // Флаг ДО Post: повторный Closing уйдёт в разрешающую ветку.
+//                        _closeAfterDrainRequested = true;
 //                        Dispatcher.UIThread.Post(() => this.Close());
 //                    }
 //                }
-
 //                return;
 //            }
 //        }
@@ -1359,8 +1372,9 @@
 
 //                dialog.Content = grid;
 
-//                var parentWindow = this.FindAncestorOfType<Window>();
-//                await dialog.ShowDialog(parentWindow);
+//                // this и ЕСТЬ окно: FindAncestorOfType<Window>() от самого окна даёт null,
+//                // ShowDialog(null) падал — диалог вообще не открывался.
+//                await dialog.ShowDialog(this);
 //            }
 //            catch (Exception ex)
 //            {
@@ -1492,8 +1506,7 @@
 
 //                dialog.Content = mainGrid;
 
-//                var parentWindow = this.FindAncestorOfType<Window>();
-//                await dialog.ShowDialog(parentWindow);
+//                await dialog.ShowDialog(this);
 //            }
 //            catch (Exception ex)
 //            {
@@ -2070,22 +2083,21 @@
 //        {
 //            if (InputSearchProduct == null)
 //            {
-//                // Находим TextBox для поиска товара
 //                InputSearchProduct = this.FindControl<TextBox>("txtB_search_product");
 //            }
 
 //            if (InputSearchProduct == null)
 //            {
 //                Console.WriteLine("✗ Поле поиска (txtB_search_product) не найдено");
-
 //                await MessageBoxHelper.Show("✗ Поле поиска (txtB_search_product) не найдено",
 //                    "Поиск поля (txtB_search_product)",
 //                    MessageBoxButton.OK, MessageBoxType.Error, this);
+//                // ✅ Без return дальше InputSearchProduct.Focus() = NullReferenceException.
+//                return;
 //            }
 
 //            InputSearchProduct.Focus();
 
-//            // Для Linux нужна небольшая задержка
 //            if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
 //            {
 //                await Task.Delay(50);
@@ -2093,12 +2105,8 @@
 //                await Task.Delay(50);
 //            }
 
-//            // Устанавливаем фокус
 //            InputSearchProduct.Focus();
-
-//            // Дополнительная попытка через Dispatcher для гарантии
-//            Dispatcher.UIThread.Post(() => InputSearchProduct.Focus(), DispatcherPriority.Input);
-
+//            Dispatcher.UIThread.Post(() => InputSearchProduct?.Focus(), DispatcherPriority.Input);
 //            Console.WriteLine($"✓ Фокус установлен на поле поиска");
 //        }
 
@@ -4499,6 +4507,8 @@
 //                        MainStaticClass.write_event_in_log(
 //                            "Гейт оплаты: чек не записан в БД, вход в оплату заблокирован",
 //                            "Документ чек", numdoc.ToString());
+//                        LogRing("ГЕЙТ ОПЛАТЫ: чек№" + numdoc + " не записан, вход в оплату заблокирован");
+//                        FlushRing("Гейт оплаты");
 //                        StartFocusKeeper();
 //                        return; // в оплату не пускаем (finally снимет _isPayFormOpening)
 //                    }
@@ -4538,7 +4548,12 @@
 
 //                pay_form.WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-//                await ModalWindowHelper.ShowModalWindow(this, pay_form, InputSearchProduct);
+//                // ★ ФИКС NRE при возврате: пока модальное окно оплаты открыто, окно чека
+//                // может закрыться (Cleanup() в OnClosed обнуляет поле pay_form).
+//                // Работаем через локальную ссылку — её Cleanup обнулить не может.
+//                Pay pay = pay_form;
+
+//                await ModalWindowHelper.ShowModalWindow(this, pay, InputSearchProduct);
 
 //                // ✅ ПРАВИЛЬНАЯ замена Task.Delay: 
 //                // Ждём, пока UI-поток ТОЧНО закроет и дорисует всё, что нужно. 
@@ -4547,11 +4562,27 @@
 
 //                // 🔥 ИСПРАВЛЕНО: Безопасная проверка Tag. Convert.ToBoolean может упасть, 
 //                // если Tag = null или строка. Конструкция "is true" работает железобетонно.
-//                if (pay_form.Tag is true)
+//                if (pay != pay_form)
+//                {
+//                    // Поле обнулили в Cleanup(): окно чека закрыли из-под модалки.
+//                    MainStaticClass.write_event_in_log(
+//                        "show_pay_form: окно чека закрыто во время оплаты (pay_form очищен в Cleanup), завершение без Tag",
+//                        "Документ чек", numdoc.ToString());
+//                }
+
+//                // 🔥 Безопасная проверка Tag: "is true" работает железобетонно
+//                // (Tag = null или строка не упадёт).
+//                if (pay != null && pay.Tag is true)
 //                {
 //                    // Даем UI еще один цикл на подготовку к закрытию главного окна
 //                    await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-//                    this.Close();
+
+//                    // Окно могло уже закрыться (Cleanup выставил _isDisposed) —
+//                    // повторный Close не нужен и небезопасен.
+//                    if (!_isDisposed && this.IsVisible)
+//                    {
+//                        this.Close();
+//                    }
 //                }
 //                else
 //                {
@@ -4581,7 +4612,8 @@
 //         */
 //        public async void cancel_action()
 //        {
-//            this.Focus();
+//            // Focus() у Window — no-op (окно не focusable), фокус переносит контрол.
+//            InputSearchProduct?.Focus();
 
 //            // Перезапускаем таймер на всякий случай
 //            StartFocusKeeper();
@@ -4843,11 +4875,13 @@
 //                            return false; // Ошибка записи в БД
 //                    }
 
-//                    // ✅ ИСПРАВЛЕНИЕ: Если признак Extra включен — отменяем печать, открываем ящик и закрываем чек
+//                    // ✅ Если признак Extra включен — отменяем печать и открываем ящик
+//                    // (окно закроет show_pay_form по Tag=true).
 //                    if (this.Extra)
 //                    {
 //                        openDrawer();
-//                        this.Close();
+//                        // ★ this.Close() убран (ФИКС NRE при возврате): окно закроет
+//                        // show_pay_form по Tag=true после закрытия модалки оплаты.
 //                        return true;
 //                    }
 
@@ -4858,7 +4892,11 @@
 //                    bool result2 = await printingUsingLibraries.print_sell_2_3_or_return_sell(this, 0);
 //                    if (!result2) return false;
 
-//                    this.Close(); // Закрываем ТОЛЬКО если всё прошло успешно
+//                    // ★ ФИКС NRE при возврате: раньше здесь стояло this.Close() — окно чека
+//                    // закрывалось ИЗ-ПОД открытого модального окна оплаты. Cleanup() в OnClosed
+//                    // обнулял pay_form раньше, чем show_pay_form читал pay_form.Tag →
+//                    // NullReferenceException. Теперь окно закрывает show_pay_form по Tag=true,
+//                    // который ProcessReturn ставит перед своим Close() — единый путь с продажей.
 //                    return true;
 //                }
 //                else
@@ -4871,22 +4909,21 @@
 //                            return false;
 //                    }
 
-//                    // ✅ ИСПРАВЛЕНИЕ: Если признак Extra включен — отменяем печать, открываем ящик и закрываем чек
+//                    // ✅ Если признак Extra включен — отменяем печать и открываем ящик
+//                    // (окно закроет show_pay_form по Tag=true).
 //                    if (this.Extra)
 //                    {
 //                        openDrawer();
-//                        this.Close();
+//                        // ★ this.Close() убран (ФИКС NRE при возврате): окно закроет
+//                        // show_pay_form по Tag=true после закрытия модалки оплаты.
 //                        return true;
 //                    }
 
 //                    PrintingUsingLibraries printingUsingLibraries = new PrintingUsingLibraries();
 //                    bool printResult = await printingUsingLibraries.print_sell_2_or_return_sell(this);
 
-//                    if (printResult)
-//                    {
-//                        this.Close(); // Закрываем ТОЛЬКО если всё прошло успешно
-//                    }
-
+//                    // ★ this.Close() убран (ФИКС NRE при возврате): окно закроет
+//                    // show_pay_form по Tag=true (см. комментарий в ветке УСН 3/5).
 //                    return printResult;
 //                }
 //            }
@@ -5466,6 +5503,10 @@
 //        /// </summary>
 //        private void ShowWriteFailedMessage(string message)
 //        {
+//            // Чёрный ящик: факт неудачной записи + слив предыстории. Все три точки
+//            // отказа конвейера (замок, БД, постановка) проходят через этот метод.
+//            LogRing("ОШИБКА ЗАПИСИ ЧЕКА: " + message.Replace("\n", " | "));
+//            FlushRing("Неудачная запись чека");
 //            Dispatcher.UIThread.Post(async () =>
 //            {
 //                try
@@ -5483,6 +5524,165 @@
 //                    // окно закрывается — молча
 //                }
 //            });
+//        }
+
+//        // ═════════════════════════════════════════════════════════════════════════════
+//        // ЧЁРНЫЙ ЯЩИК: кольцевой буфер последних событий + слив в файл при нештатных
+//        // ситуациях. Включён ВСЕГДА и не зависит от будущего флага отладки: до сбоя
+//        // I/O нулевой (события копятся только в памяти), при сбое в файл одним куском
+//        // уходит вся предыстория (последние ~1500 событий).
+//        //
+//        //  - LogRing  — добавить событие в кольцо (дёшево, из любого потока);
+//        //  - FlushRing — слить кольцо в blackbox_logs/blackbox_ГГГГММДД.log одним
+//        //    куском; вызывается в точках нештатного поведения (ошибка записи чека,
+//        //    гейт оплаты, дренаж, ошибки скана/клиента) и при падениях;
+//        //  - HookGlobalCrashHandlers — подписка на необработанные исключения процесса
+//        //    (UI-поток и фоновые задачи): перед смертью процесса кольцо сливается.
+//        //
+//        // Буфер static: окно чека в один момент одно, а перехватчики AppDomain —
+//        // процессовые, поэтому журнал один и тот же и для событий, и для слива.
+//        // ═══════════════════════════════════════════════════════════════════════════
+
+//        /// <summary>Сколько последних событий держать в памяти перед сливом.</summary>
+//        private const int BlackBoxCapacity = 1500;
+
+//        /// <summary>Каталог сливов чёрного ящика (рядом с исполняемым файлом).</summary>
+//        private static readonly string BlackBoxDir =
+//            Path.Combine(AppContext.BaseDirectory, "blackbox_logs");
+
+//        private static readonly object BlackBoxLock = new object();
+//        private static readonly string[] BlackBoxRing = new string[BlackBoxCapacity];
+//        private static int _blackBoxPos = 0;
+//        private static int _blackBoxCount = 0;
+//        private static int _blackBoxFlushing = 0;    // 1 — слив уже идёт (защита от повторного входа)
+//        private static int _crashHandlersHooked = 0; // подписка на падения — один раз на процесс
+
+//        /// <summary>
+//        /// Добавляет событие в кольцевой буфер чёрного ящика. Без I/O — отрабатывает за
+//        /// микросекунды, исключений не выбрасывает. Строка содержит время с миллисекундами
+//        /// и номер потока (потоки важны при разборе гонок writer/UI).
+//        /// </summary>
+//        private static void LogRing(string message)
+//        {
+//            try
+//            {
+//                var line = DateTime.Now.ToString("HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture)
+//                           + " [T" + Environment.CurrentManagedThreadId + "] " + message;
+//                lock (BlackBoxLock)
+//                {
+//                    BlackBoxRing[_blackBoxPos] = line;
+//                    _blackBoxPos = (_blackBoxPos + 1) % BlackBoxCapacity;
+//                    if (_blackBoxCount < BlackBoxCapacity) _blackBoxCount++;
+//                }
+//            }
+//            catch
+//            {
+//                // журнал не должен ронять кассу — молча
+//            }
+//        }
+
+//        /// <summary>
+//        /// Сливает кольцо в файл одним куском (Append: сливы за день накапливаются в одном
+//        /// blackbox_ГГГГММДД.log, перед каждым сливом — заголовок с причиной). Защищён от
+//        /// параллельных сливов: второй вызывающий поток просто пропускает запись. Ошибки
+//        /// логирования проглатываются — слив не может уронить кассу.
+//        /// </summary>
+//        private static void FlushRing(string reason)
+//        {
+//            if (System.Threading.Interlocked.CompareExchange(ref _blackBoxFlushing, 1, 0) != 0)
+//            {
+//                return; // слив уже выполняется в другом потоке
+//            }
+
+//            try
+//            {
+//                string[] dump;
+//                lock (BlackBoxLock)
+//                {
+//                    int count = _blackBoxCount;
+//                    dump = new string[count];
+//                    int start = (_blackBoxPos - count + BlackBoxCapacity) % BlackBoxCapacity;
+//                    for (int i = 0; i < count; i++)
+//                    {
+//                        dump[i] = BlackBoxRing[(start + i) % BlackBoxCapacity];
+//                    }
+//                    _blackBoxPos = 0;
+//                    _blackBoxCount = 0; // следующий слив — только новые события
+//                }
+
+//                var header =
+//                    "=== СЛИВ ЧЁРНОГО ЯЩИКА: " + reason +
+//                    " | " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff", System.Globalization.CultureInfo.InvariantCulture) +
+//                    " | " + Environment.MachineName +
+//                    " | .NET " + Environment.Version +
+//                    " ===";
+
+//                Directory.CreateDirectory(BlackBoxDir);
+//                var file = Path.Combine(BlackBoxDir,
+//                    "blackbox_" + DateTime.Now.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture) + ".log");
+//                File.AppendAllLines(file, new[] { header }.Concat(dump));
+//            }
+//            catch
+//            {
+//                // ошибка логирования не должна ронять кассу
+//            }
+//            finally
+//            {
+//                System.Threading.Interlocked.Exchange(ref _blackBoxFlushing, 0);
+//            }
+//        }
+
+//        /// <summary>
+//        /// Подписывается на необработанные исключения процесса (один раз на процесс;
+//        /// вызывается из конструктора окна). Перед смертью процесса кольцо сливается в
+//        /// файл — даже при падении через необработанное исключение предыстория сохраняется.
+//        /// Потерять кольцо может только мгновенная смерть процесса (kill / питание /
+//        /// stack overflow) — для этого сценария при необходимости позже добавляется
+//        /// периодический тик-слив (DispatcherTimer ~10 с + FlushRing("тик")).
+//        /// Примечание: падения UI-потока в части версий Avalonia диспетчер может глотать —
+//        /// тогда дополнительно можно подписать Dispatcher.UnhandledException (если есть в
+//        /// вашей сборке) на тот же FlushRing.
+//        /// </summary>
+//        private static void HookGlobalCrashHandlers()
+//        {
+//            if (System.Threading.Interlocked.Exchange(ref _crashHandlersHooked, 1) == 1)
+//            {
+//                return;
+//            }
+
+//            AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+//            {
+//                var ex = e.ExceptionObject as Exception;
+//                FlushRing("ФАТАЛЬНОЕ ПАДЕНИЕ: " +
+//                    (ex != null
+//                        ? ex.GetType().Name + ": " + ex.Message
+//                        : (e.ExceptionObject != null ? e.ExceptionObject.ToString() : "неизвестный объект")));
+//            };
+
+//            System.Threading.Tasks.TaskScheduler.UnobservedTaskException += (s, e) =>
+//            {
+//                // ✅ Без этого баг уходит ТОЛЬКО в blackbox-файл, который ИТ штатно не смотрит.
+//                try
+//                {
+//                    MainStaticClass.WriteRecordErrorLog(e.Exception, 0,
+//                        MainStaticClass.CashDeskNumber, "UnobservedTaskException");
+//                }
+//                catch { }
+
+//                FlushRing("НЕОБРАБОТАННАЯ ЗАДАЧА: " + e.Exception.Message);
+//                e.SetObserved();
+//            };
+
+//            // ✅ Покрытие UI-потока: async void-обработчики может перехватить диспетчер
+//            // Avalonia раньше AppDomain. Handled НЕ ставим — только фиксируем.
+//            try
+//            {
+//                Dispatcher.UIThread.UnhandledException += (s, e) =>
+//                {
+//                    FlushRing("UI-ИСКЛЮЧЕНИЕ: " + e.Exception);
+//                };
+//            }
+//            catch { }
 //        }
 
 //        /// <summary>
@@ -5829,6 +6029,7 @@
 
 //                MainStaticClass.write_event_in_log("Запись чека: транзакция зафиксирована (конвейер)",
 //                    "write_new_document", s.NumDoc.ToString());
+//                LogRing("ЗАПИСЬ В БД ОК: чек№" + s.NumDoc);
 //                return true;
 //            }
 //            catch (Exception ex)
@@ -5847,6 +6048,9 @@
 
 //                MainStaticClass.WriteRecordErrorLog(ex, s.NumDoc, MainStaticClass.CashDeskNumber,
 //                    "write_new_document");
+//                var pgEx = ex as PostgresException ?? ex.InnerException as PostgresException;
+//                LogRing("ЗАПИСЬ В БД ПРОВАЛЕНА: чек№" + s.NumDoc + " " + ex.GetType().Name +
+//                        ": " + ex.Message + " | SqlState=" + (pgEx != null ? pgEx.SqlState : "-"));
 //                s.LastErrorMessage = ex.Message;
 //                return false;
 //            }
@@ -5954,6 +6158,8 @@
 //        {
 //            try
 //            {
+//                LogRing("ДРЕНАЖ: показ предупреждения кассиру о неподтверждённой записи чека №" + numdoc);
+//                FlushRing("Дренаж: запись не подтверждена");
 //                await MessageBoxHelper.Show(
 //                    "Не удалось дождаться подтверждения записи чека №" + numdoc + " в базе.\n\n" +
 //                    "Окно будет закрыто, запись продолжится в фоне.\n\n" +
@@ -6503,6 +6709,11 @@
 //                    {
 //                        Console.WriteLine("this.Client.Tag == null " + barcode);
 //                        MainStaticClass.write_event_in_log(" Клиент не найден ", "Документ чек", numdoc.ToString());
+//                        // ⚠ П.7: здесь и в двух местах ниже — сырой MessageBox.Show вместо
+//                        // MessageBoxHelper.Show, как в остальном горячем коде. Причина переключения
+//                        // в v3 по коду не восстанавливается — поведение СОХРАНЕНО намеренно. Если
+//                        // вернёте helper — менять ВСЕ три места одновременно: диалоги из двух
+//                        // реализаций имеют разное поведение владельца/активации.
 //                        await MessageBox.Show(
 //                            "Клиент не найден\r\n" + barcode + "\r\nКоличество символов" +
 //                            barcode.Trim().Length.ToString(), "Поиск клиента", MessageBoxButton.OK, MessageBoxType.Info,
@@ -6561,6 +6772,8 @@
 //            catch (Exception ex)
 //            {
 //                Console.WriteLine("ProcessClientDiscount ОШИБКА !!!" + ex.Message + " " + ex.StackTrace.ToString());
+//                LogRing("ОШИБКА ProcessClientDiscount: " + ex.GetType().Name + ": " + ex.Message);
+//                FlushRing("Ошибка поиска клиента");
 
 //                await MessageBox.Show(
 //                    "ProcessClientDiscount ОШИБКА !!!" + ex.Message + " " + ex.StackTrace.ToString(),
@@ -6855,6 +7068,12 @@
 //                    return;
 //                }
 
+//                // ✅ П.4: одно чтение офлайн-флага на скан. Раньше GetOfflineAsync ждали ТРИ
+//                // раза на каждый скан (проверка маркировки, finalMark, IsMarked) — каждый
+//                // await является точкой переперехвата. В рамках одного скана флаг меняться
+//                // не должен (переключение офлайна — отдельное сетевое событие).
+//                bool offline = await MainStaticClass.GetOfflineAsync();
+
 //                // ✅ Проверка типа чека
 //                if (this.check_type.SelectedIndex > 0)
 //                {
@@ -6884,8 +7103,9 @@
 //                        MainStaticClass.CashDeskNumber,
 //                        "Произошла ошибка при получении типа чека, чек будет закрыт попробуйте создать его заново");
 
-//                    var window = this.FindAncestorOfType<Window>();
-//                    window?.Close();
+//                    // this и ЕСТЬ окно: window?.Close() был no-op, окно не закрывалось,
+//                    // хотя кассиру обещано «чек будет закрыт».
+//                    this.Close();
 //                    return;
 //                }
 
@@ -6893,6 +7113,7 @@
 //                    "Попытка добавить новый товар в чек " + barcode,
 //                    "Документ чек",
 //                    numdoc.ToString());
+//                LogRing($"СКАН '{barcode}' чек№{numdoc}");
 
 //                // ✅ Проверка весового товара со шкалы
 //                bool ProductFromScales = false;
@@ -6909,6 +7130,8 @@
 
 //                // ✅ Поиск товара
 //                ProductData productData = await InventoryManager.FindProductAsync(barcode, this);
+//                LogRing($"СКАН '{barcode}': поиск товара — " +
+//                        (productData.IsEmpty() ? "НЕ НАЙДЕН" : "найден"));
 
 //                if (productData.IsEmpty())
 //                {
@@ -6918,49 +7141,42 @@
 //                }
 
 //                // ✅ Проверка маркированного товара
-//                if (!await MainStaticClass.GetOfflineAsync())
+//                // ✅ П.4: инверсия условия — блок маркировки отсекается флагом IsMarked сразу,
+//                // поэтому await GetOfflineAsync() больше не выполняется для КАЖДОГО товара
+//                // (95% сканов — немаркированные).
+//                if (productData.IsMarked() && !offline)
 //                {
-//                    if (productData.IsMarked())
+//                    bool error = false;
+
+//                    if (string.IsNullOrEmpty(marking_code))
 //                    {
-//                        bool error = false;
-
-//                        if (string.IsNullOrEmpty(marking_code))
+//                        var dialog = new InputActionBarcode
 //                        {
-//                            var dialog = new InputActionBarcode
+//                            call_type = 6,
+//                            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+//                            CanResize = false,
+//                            SystemDecorations = WindowDecorations.None
+//                        };
+
+//                        bool? result = await dialog.ShowModalBlocking(this as Window);
+//                        await ActivateWindow(this);
+
+//                        if (result == true && !string.IsNullOrEmpty(dialog.EnteredBarcode))
+//                        {
+//                            marking_code = CleanQrCodeString(dialog.EnteredBarcode);
+
+//                            if (!qr_code_lenght.Contains(marking_code.Length))
 //                            {
-//                                call_type = 6,
-//                                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-//                                CanResize = false,
-//                                SystemDecorations = WindowDecorations.None
-//                            };
-
-//                            bool? result = await dialog.ShowModalBlocking(this as Window);
-//                            await ActivateWindow(this);
-
-//                            if (result == true && !string.IsNullOrEmpty(dialog.EnteredBarcode))
-//                            {
-//                                marking_code = CleanQrCodeString(dialog.EnteredBarcode);
-
-//                                if (!qr_code_lenght.Contains(marking_code.Length))
-//                                {
-//                                    await MessageBoxHelper.Show(
-//                                        $"{marking_code}\r\nВаш код маркировки имеет длину {marking_code.Length} символов, " +
-//                                        "при этом он не входит в допустимый диапазон.",
-//                                        "Проверка qr-кода",
-//                                        MessageBoxButton.OK,
-//                                        MessageBoxType.Error,
-//                                        this);
-//                                    error = true;
-//                                }
-//                                else if (string.IsNullOrEmpty(marking_code))
-//                                {
-//                                    if (!productData.IsRefusalMarking())
-//                                    {
-//                                        error = true;
-//                                    }
-//                                }
+//                                await MessageBoxHelper.Show(
+//                                    $"{marking_code}\r\nВаш код маркировки имеет длину {marking_code.Length} символов, " +
+//                                    "при этом он не входит в допустимый диапазон.",
+//                                    "Проверка qr-кода",
+//                                    MessageBoxButton.OK,
+//                                    MessageBoxType.Error,
+//                                    this);
+//                                error = true;
 //                            }
-//                            else
+//                            else if (string.IsNullOrEmpty(marking_code))
 //                            {
 //                                if (!productData.IsRefusalMarking())
 //                                {
@@ -6968,82 +7184,89 @@
 //                                }
 //                            }
 //                        }
-
-//                        if (error)
-//                        {
-//                            LastTovar.Text = barcode;
-//                            await ShowTovarNotFoundWindow(this);
-//                            this.Focus();
-//                            return;
-//                        }
-
-//                        //if (!MainStaticClass.Offline)
-//                        //{
-//                        if (marking_code.Trim() !=
-//                            "") //Может быть пустой если стоит признак пропускать маркировку и отказались от ввода кода 
-//                        {
-//                            marking_code = add_gs1(marking_code);
-
-//                            if (!string.IsNullOrEmpty(marking_code))
-//                            {
-//                                if (CheckMarkingExists(marking_code))
-//                                {
-//                                    await MessageBoxHelper.Show(
-//                                        "Маркировка этого товара уже добавлена в чек. Нельзя добавить одну и ту же маркировку дважды.",
-//                                        "Проверка маркировки",
-//                                        MessageBoxButton.OK,
-//                                        MessageBoxType.Error,
-//                                        this);
-//                                    return;
-//                                }
-//                            }
-
-//                            if (productData.IsCDNCheck())
-//                            {
-//                                bool cdnOk = MainStaticClass.IncludedPiot
-//                                    ? await MainStaticClass.piot_cdn_check(productData, marking_code, this)
-//                                    : await MainStaticClass.cdn_check(productData, marking_code, this);
-
-//                                if (!cdnOk)
-//                                {
-//                                    if (!productData.IsRefusalMarking())
-//                                    {
-//                                        await ShowTovarNotFoundWindow(this);
-//                                        this.Focus();
-//                                        await ActivateWindow(this);
-//                                    }
-
-//                                    return;
-//                                }
-
-//                                await ActivateWindow(this);
-//                            }
-
-//                            var printingUsingLibraries = new PrintingUsingLibraries();
-//                            if (!await printingUsingLibraries.check_marking_code(
-//                                    marking_code,
-//                                    this.numdoc.ToString(),
-//                                    this.cdn_markers_result_check,
-//                                    this.check_type.SelectedIndex))
-//                            {
-//                                LastTovar.Text = barcode;
-//                                await ShowTovarNotFoundWindow(this);
-//                                this.Focus();
-//                                return;
-//                            }
-//                        }
 //                        else
 //                        {
 //                            if (!productData.IsRefusalMarking())
 //                            {
-//                                LastTovar.Text = barcode;
-//                                await ShowTovarNotFoundWindow(this);
-//                                this.Focus();
+//                                error = true;
+//                            }
+//                        }
+//                    }
+
+//                    if (error)
+//                    {
+//                        LastTovar.Text = barcode;
+//                        await ShowTovarNotFoundWindow(this);
+//                        InputSearchProduct?.Focus();
+//                        return;
+//                    }
+
+//                    //if (!MainStaticClass.Offline)
+//                    //{
+//                    if (marking_code.Trim() !=
+//                        "") //Может быть пустой если стоит признак пропускать маркировку и отказались от ввода кода 
+//                    {
+//                        marking_code = add_gs1(marking_code);
+
+//                        if (!string.IsNullOrEmpty(marking_code))
+//                        {
+//                            if (CheckMarkingExists(marking_code))
+//                            {
+//                                await MessageBoxHelper.Show(
+//                                    "Маркировка этого товара уже добавлена в чек. Нельзя добавить одну и ту же маркировку дважды.",
+//                                    "Проверка маркировки",
+//                                    MessageBoxButton.OK,
+//                                    MessageBoxType.Error,
+//                                    this);
 //                                return;
 //                            }
 //                        }
-//                        //}
+
+//                        if (productData.IsCDNCheck())
+//                        {
+//                            bool cdnOk = MainStaticClass.IncludedPiot
+//                                ? await MainStaticClass.piot_cdn_check(productData, marking_code, this)
+//                                : await MainStaticClass.cdn_check(productData, marking_code, this);
+
+//                            if (!cdnOk)
+//                            {
+//                                if (!productData.IsRefusalMarking())
+//                                {
+//                                    await ShowTovarNotFoundWindow(this);
+//                                    InputSearchProduct?.Focus();
+//                                    await ActivateWindow(this);
+//                                }
+
+//                                return;
+//                            }
+
+//                            await ActivateWindow(this);
+//                        }
+
+//                        var printingUsingLibraries = new PrintingUsingLibraries();
+//                        if (!await printingUsingLibraries.check_marking_code(
+//                                marking_code,
+//                                this.numdoc.ToString(),
+//                                this.cdn_markers_result_check,
+//                                this.check_type.SelectedIndex))
+//                        {
+//                            LastTovar.Text = barcode;
+//                            await ShowTovarNotFoundWindow(this);
+//                            InputSearchProduct?.Focus();
+//                            return;
+//                        }
 //                    }
+//                    else
+//                    {
+//                        if (!productData.IsRefusalMarking())
+//                        {
+//                            LastTovar.Text = barcode;
+//                            await ShowTovarNotFoundWindow(this);
+//                            InputSearchProduct?.Focus();
+//                            return;
+//                        }
+//                    }
+//                    //}
 //                }
 
 //                // ✅ Проверка лимита строк в чеке
@@ -7057,7 +7280,7 @@
 //                        this);
 //                    LastTovar.Text = barcode;
 //                    await ShowTovarNotFoundWindow(this);
-//                    this.Focus();
+//                    InputSearchProduct?.Focus();
 //                    return;
 //                }
 
@@ -7070,7 +7293,7 @@
 //                        MessageBoxButton.OK,
 //                        MessageBoxType.Error,
 //                        this);
-//                    this.Focus();
+//                    InputSearchProduct?.Focus();
 //                    return;
 //                }
 
@@ -7083,7 +7306,7 @@
 //                        MessageBoxButton.OK,
 //                        MessageBoxType.Error,
 //                        this);
-//                    this.Focus();
+//                    InputSearchProduct?.Focus();
 //                    return;
 //                }
 
@@ -7217,6 +7440,19 @@
 //                    UpdateProductRowInGrid(productIndex);
 //                    UpdateTotalSum();
 //                    ShowQuantityEffect(productIndex, true);
+
+//                    // ✅ П.5: снапшот состояния чека — как на пути нового товара (симметрия
+//                    // журнала: раньше от повторного скана оставался только вход в обработчик).
+//                    LogProductsState($"3. При увеличении количества товара {barcode}");
+
+//                    // ✅ П.1 (баг): повторный скан не писал в БД. Новая позиция писалась, а
+//                    // увеличение существующей — нет: дренаж при закрытии ждал только ПОСЛЕДНЮЮ
+//                    // запись, и промежуточные увеличения терялись штатным флоу (скан A, B, A →
+//                    // закрыть → в БД A×1+B×1 вместо A×2+B×1). Шейп вызова — как у нового товара.
+//                    _lastWriteTask = write_new_document(0, calculation_of_the_sum_of_the_document(),
+//                        "0", "0", false, "0", "0", "0", "0");
+//                    LogRing($"СКАН '{barcode}': увеличение количества (строка {productIndex}) — запись поставлена");
+
 //                    // ✅ takeFocus: false — фокус решает RestoreFocusToSearchBoxAsync ниже,
 //                    // пост Focus() из SelectProductRow здесь был лишним (он перебивался).
 //                    SelectProductRow(productIndex, takeFocus: false);
@@ -7232,7 +7468,7 @@
 //                    // Штрихкод сертификата сохраняем ВСЕГДА, независимо от онлайна/офлайна
 //                    finalMark = barcode;
 //                }
-//                else if (!await MainStaticClass.GetOfflineAsync() && productData.IsMarked() &&
+//                else if (!offline && productData.IsMarked() &&
 //                         !string.IsNullOrEmpty(marking_code))
 //                {
 //                    // Код маркировки сохраняем ТОЛЬКО если мы НЕ в офлайне и код был введен
@@ -7254,7 +7490,7 @@
 //                    Mark = finalMark, // <--- Используем вычисленное значение
 //                    IsSertificate = productData.isCertificate(),
 //                    IsFractional = productData.IsFractional(),
-//                    IsMarked = !await MainStaticClass.GetOfflineAsync() && productData.IsMarked()
+//                    IsMarked = !offline && productData.IsMarked()
 //                };
 
 
@@ -7340,16 +7576,20 @@
 //                _productsData.Add(productItem);
 //                UpdateCheckTypeLockState();
 //                await AddSingleProductToGrid(productItem);
-//                UpdateTotalSum();
+//                // ✅ П.2: дубль UpdateTotalSum убран — AddSingleProductToGrid вызывает его сама
+//                // внутри после добавления строки (её вызов в файле один). RecalculateProductSums
+//                // и UpdateProductRowInGrid его НЕ вызывают — проверено по телам методов; ветка
+//                // Quantity++ вызывает UpdateTotalSum отдельно, там дубля нет.
 //                // ЛОГ 3: Состояние при добавлении нового товара
 //                LogProductsState($"3. При добавлении товара {barcode}");
 //                // Фоновая запись чека: НЕ блокируем кассира на БД-записи. Задача сохраняется
 //                // в _lastWriteTask — её ждут дренаж при закрытии окна и гейт перед оплатой.
 //                _lastWriteTask = write_new_document(0, calculation_of_the_sum_of_the_document(), "0", "0", false,
 //                    "0", "0", "0", "0");
+//                LogRing($"СКАН '{barcode}': новый товар '{productItem.Tovar}' — запись поставлена");
 //                // ✅ takeFocus: false — фокус решает RestoreFocusToSearchBoxAsync ниже,
 //                // пост Focus() из SelectProductRow здесь был лишним (он перебивался).
-//                SelectProductRow(_productsData.Count - 1, takeFocus: false);
+//                SelectProductRow(_productsData.Count - 1, takeFocus: false, scroll: false);
 //                //await RestoreFocusLinux_productsScrollViewerAsync();
 //                await RestoreFocusToSearchBoxAsync();
 //            }
@@ -7357,6 +7597,8 @@
 //            {
 //                // ✅ Локальный перехват ошибок для async void
 //                Console.WriteLine($"[find_barcode...] Ошибка: {ex.Message}");
+//                LogRing("СКАН ОШИБКА: " + ex.GetType().Name + ": " + ex.Message);
+//                FlushRing("Ошибка в обработчике скана");
 //                MainStaticClass.WriteRecordErrorLog(
 //                    ex,
 //                    numdoc,
@@ -7489,10 +7731,12 @@
 //                    // Снятие фокуса здесь не требуется: Focus() на поле сам переносит фокус
 //                    // с таблицы на поле ввода (официальная рекомендация в 12 — фокусировать
 //                    // другой элемент, а не очищать фокус).
-//                    InputSearchProduct.Focus();
+//                    // Focus() возвращает bool: false — перенос не состоялся
+//                    // (окно неактивно / контрол недоступен). Диагностика для 12.
+//                    bool focused = InputSearchProduct.Focus();
 //                    InputSearchProduct.CaretIndex = InputSearchProduct.Text?.Length ?? 0;
 
-//                    Console.WriteLine("[Focus] Фокус возвращен в поле ввода");
+//                    Console.WriteLine($"[Focus] Фокус возвращен в поле ввода (успех={focused})");
 //                }
 //                catch (Exception ex)
 //                {
@@ -7521,7 +7765,6 @@
 //                {
 //                    // 2. Принудительно делаем окно активным
 //                    this.Activate();
-//                    this.Focus();
 
 //                    // 3. "Ядерный трюк" для Linux
 //                    if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
@@ -7580,7 +7823,6 @@
 //                    {
 //                        // Попытка активировать окно
 //                        window.Activate();
-//                        window.Focus();
 //                    }
 //                    catch (InvalidOperationException)
 //                    {
@@ -8917,7 +9159,7 @@
 //        //    }
 //        //}
 
-//        private void SelectProductRow(int dataIndex, bool takeFocus = true)
+//        private void SelectProductRow(int dataIndex, bool takeFocus = true, bool scroll = true)
 //        {
 //            try
 //            {
@@ -8950,8 +9192,15 @@
 //                    }
 //                }
 
-//                // ПРОКРУЧИВАЕМ К ВЫДЕЛЕННОЙ СТРОКЕ
-//                ScrollToSelectedRow(gridRowIndex);
+//                // ПРОКРУЧИВАЕМ К ВЫДЕЛЕННОЙ СТРОКЕ (опционально: на скане НОВОГО товара прокрутку
+//                // делает ScheduleScrollAndFocusAsync — уже после Layout Pass. Немедленная шла по
+//                // устаревшему Extent: RowDefinition(GridLength.Auto) ещё не измерена, и при
+//                // переносе названия (строка выше 40px) прокрутка уезжала мимо; отложенная чинила
+//                // её. scroll: false передаёт только путь нового товара.)
+//                if (scroll)
+//                {
+//                    ScrollToSelectedRow(gridRowIndex);
+//                }
 
 //                // УСТАНАВЛИВАЕМ ФОКУС НА SCROLLVIEWER (опционально: скан-путь сам решает,
 //                // куда вернуть фокус через RestoreFocusToSearchBoxAsync — передаёт takeFocus: false)
@@ -12936,6 +13185,7 @@
 
 //                                MainStaticClass.write_event_in_log(" ОШИБКА получения номера документа",
 //                                    "InvalidSequenceValue", number.ToString());
+//                                LogRing("НОМЕР ДОКУМЕНТА: sequence вернул недопустимое значение " + number);
 //                            }
 //                        }
 //                    }
@@ -12944,6 +13194,7 @@
 //                {
 //                    MainStaticClass.write_event_in_log(" ОШИБКА получения номера документа",
 //                        ex.GetType().Name, $"Попытка {attempt} из {maxAttempts}: {ex.Message}");
+//                    LogRing($"НОМЕР ДОКУМЕНТА: попытка {attempt}/{maxAttempts} не удалась — {ex.GetType().Name}: {ex.Message}");
 //                    Console.WriteLine($"✗ Попытка {attempt}/{maxAttempts}: {ex.Message}");
 //                }
 
@@ -13182,16 +13433,6 @@
 //}
 
 
-
-
-
-
-
-
-
-
-
-
 using Atol.Drivers10.Fptr;
 using Avalonia;
 using Avalonia.Controls;
@@ -13287,6 +13528,31 @@ namespace Cash8Avalon
         public bool enable_delete = false;
         public string recharge_note = "";
         public List<int> action_num_doc = new List<int>();
+
+        // v13: «стабильный» список номеров акций для снапшота записи чека.
+        // Обновляется ТОЛЬКО в момент ЗАВЕРШЕНИЯ пересчёта (to_define_the_action_dt,
+        // атомарная подмена ссылки): снапшот CaptureReceiptSnapshot видит либо
+        // предыдущий завершённый результат, либо новый целиком — никогда пустой
+        // или недозаполненный список «в полёте» (тихий пересчёт обнуляет и
+        // заново наполняет action_num_doc, и промежуточные записи чека могли
+        // уносить его в БД пустым).
+        private List<int> _actionNumDocStable = new List<int>();
+        // v14: сериализация ВСЕХ пересчётов акций (боевого и тихих) одним замком.
+        // Тихие пересчёты стартуют из НЕСКОЛЬКИХ независимых точек: хук
+        // UpdateTotalSum -> RefreshFinTableAsync, хвост скан-записи ->
+        // SendDataToCustomerScreen(1,0,1) (ApplySuccessfulWriteToUi) и
+        // ProcessClientDiscount. Каждая ветка обнуляет и заново наполняет
+        // общий action_num_doc через await-ы ProcessingOfActions — при
+        // чередовании двух пересчётов список получался смесью прогонов:
+        // обнуление одного стирало частичный результат другого, в
+        // _actionNumDocStable уходили дубли/обрубки. Замок гарантирует: в
+        // каждый момент времени идёт не более одного пересчёта, стабильная
+        // копия перезаписывается только цельным завершённым результатом.
+        // Дедлокобезопасно: внутри тела to_define_the_action_dt нет ни одного
+        // await-а этого же метода (вызовы processingOfActions.to_define_... —
+        // методы класса ProcessingOfActions, не рекурсия), все вызовы
+        // RefreshFinTableAsync — fire-and-forget.
+        private readonly SemaphoreSlim _actionRecalcLock = new SemaphoreSlim(1, 1);
 
         private bool selection_goods = false;
         public bool have_action = false;
@@ -13432,6 +13698,24 @@ namespace Cash8Avalon
         private TabItem _tabProducts;
         private TabItem _tabCertificates;
 
+        // v9: вкладка «товары(фин.)» — предпросмотр чека после расчёта акций
+        private TabItem _tabFin;
+        private Grid _finTableGrid;   // v11: прокручиваемые строки позиций (без шапки и «Итого»)
+        private Grid _finHeaderGrid;  // v11: замороженная шапка (вне ScrollViewer)
+        private Grid _finTotalGrid;   // v11: всегда видимая строка «Итого» (вне ScrollViewer)
+        private ScrollViewer _finScrollViewer;
+        private bool _finTabDirty = true;        // данные устарели: пересчитать при следующем показе
+        private bool _finRefreshRunning = false; // защита от параллельных пересчётов
+
+        // v10: счётчик строк фин. вкладки для заголовка «товары(фин.)(N)»
+        private int _finTabRowCount = 0;
+
+        // v12: кэш правого числа шапки — итог чека после всех известных акций.
+        // Обновляется тихим пересчётом (RefreshFinTableAsync); до первого расчёта
+        // правое число = сумма позиций со скидками (SumAtDiscount).
+        private decimal _lastHeaderFinalSum = 0;
+        private bool _headerFinalSumValid = false;
+
         // Поля для Grid товаров
         private ScrollViewer _productsScrollViewer;
         private Grid _productsTableGrid;
@@ -13459,6 +13743,16 @@ namespace Cash8Avalon
         // Для дебанса (защиты от частых срабатываний)
         private DateTime _lastFocusRestore = DateTime.MinValue;
         private const int FOCUS_RESTORE_COOLDOWN_MS = 300; // Минимальная пауза между восстановлениями
+
+        // ★ v6 (защита WM от шторма Activate/Topmost): общий СТАТИЧЕСКИЙ лимитер
+        // манёвров окна. Переключение Topmost true->false гоняет WM X11 через два
+        // restack'а (два ClientMessage _NET_WM_STATE), Activate() шлёт
+        // _NET_ACTIVE_WINDOW. При интенсивном сканировании такие вызовы шли пачками
+        // по несколько раз в секунду — на слабых WM (metacity/marco/openbox) это
+        // типичная причина зависаний и падений X-сессии.
+        private static readonly object _topmostJuggleLock = new object();
+        private static DateTime _lastTopmostJuggleUtc = DateTime.MinValue;
+        private const int TOPMOST_JUGGLE_MIN_INTERVAL_MS = 800; // Не чаще одного манёвра в 800 мс на ВСЕ окна
 
         public bool IsShowingModal { get; set; } = false;
 
@@ -13655,9 +13949,17 @@ namespace Cash8Avalon
                 _lastFocusRestore = DateTime.Now;
 
                 // 3. Безопасная активация
+                // ★ v6: сюда тик попадает только при isActive == true (выше ранний
+                // return при !isActive), т.е. Activate() выполнялся на УЖЕ АКТИВНОМ
+                // окне и каждые 2 секунды отправлял в WM сообщение _NET_ACTIVE_WINDOW —
+                // чистый спам, нагружающий WM. Теперь дёргаем WM только при реальной
+                // потере активности (на практике — никогда: ранний return выше).
                 try
                 {
-                    this.Activate();
+                    if (!this.IsActive)
+                    {
+                        this.Activate();
+                    }
                 }
                 catch
                 {
@@ -13970,6 +14272,14 @@ namespace Cash8Avalon
                 {
                     _productsTableGrid.PointerPressed -= OnProductsTableGridPointerPressed;
                     _productsTableGrid.ContextMenu = null;
+                }
+
+                // 4a. v13: отписка SelectionChanged таб-контрола (фин. вкладка, v9) —
+                // формальная утечка подписки; для порядка снимаем явно.
+                TabControl finTabCtrl = FindFinTabControl();
+                if (finTabCtrl != null)
+                {
+                    finTabCtrl.SelectionChanged -= OnFinTabControlSelectionChanged;
                 }
 
                 // 5. Веб-запрос
@@ -15328,6 +15638,19 @@ namespace Cash8Avalon
 
                 switch (e.Key)
                 {
+                    case Key.F4:
+                        // v9: Товары <-> товары(фин.).
+                        // v13: модификаторы не трогаем — Alt+F4 (закрытие окна)
+                        // и прочие комбинации с модификаторами работают как в оригинале.
+                        if (e.KeyModifiers != KeyModifiers.None)
+                        {
+                            break;
+                        }
+
+                        e.Handled = true;
+                        ToggleFinTab();
+                        break;
+
                     case Key.F5:
                         if (await IsPaymentLockedAsync())
                         {
@@ -15864,6 +16187,12 @@ namespace Cash8Avalon
                 _tabProducts = this.FindControl<TabItem>("tabProducts");
                 _tabCertificates = this.FindControl<TabItem>("tabCertificates");
 
+                // v9: третья вкладка «товары(фин.)» — создаётся кодом, разметку не трогаем
+                CreateFinTab();
+
+                // v10: первичные счётчики строк в заголовках вкладок
+                UpdateTabHeaders();
+
                 // ---- Всплывающая кнопка ----
                 if (btn_get_name != null)
                 {
@@ -16294,6 +16623,9 @@ namespace Cash8Avalon
                         }
                     }
                 }
+
+                // v10: после загрузки возврата — счётчики строк в заголовках вкладок
+                UpdateTabHeaders();
 
                 // 3. Обновляем Grid
                 if (_productsData.Count > 0 || _certificatesData.Count > 0)
@@ -17583,6 +17915,26 @@ namespace Cash8Avalon
 
             try
             {
+                // v13: если тихий пересчёт акций ещё в полёте — дожидаемся его
+                // завершения (до 15 с). Боевой расчёт ниже должен стартовать БЕЗ
+                // конкуренции: тихий пересчёт обнуляет и наполняет action_num_doc,
+                // и его приложение могло бы примешаться к боевому списку. Новые
+                // тихие пересчёты отныне заблокированы гардом (_isPayFormOpening).
+                if (_finRefreshRunning)
+                {
+                    Console.WriteLine("⚠ show_pay_form: тихий пересчёт акций в полёте — ожидание завершения...");
+                    int drainMs = 0;
+                    while (_finRefreshRunning && !_isDisposed && drainMs < 15000)
+                    {
+                        await Task.Delay(30);
+                        drainMs += 30;
+                    }
+
+                    Console.WriteLine(_finRefreshRunning
+                        ? "✗ show_pay_form: тихий пересчёт не завершился за 15 с — продолжаем (остался риск гонки)"
+                        : "✓ show_pay_form: тихий пересчёт завершился, боевой расчёт стартует на чистом состоянии");
+                }
+
                 // ★★★ ЗАЩИТА: Не пускаем в оплату с нулевым количеством ★★★
                 if (!await ValidateZeroQuantitiesAsync())
                 {
@@ -17742,7 +18094,12 @@ namespace Cash8Avalon
 
                 pay_form.WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-                await ModalWindowHelper.ShowModalWindow(this, pay_form, InputSearchProduct);
+                // ★ ФИКС NRE при возврате: пока модальное окно оплаты открыто, окно чека
+                // может закрыться (Cleanup() в OnClosed обнуляет поле pay_form).
+                // Работаем через локальную ссылку — её Cleanup обнулить не может.
+                Pay pay = pay_form;
+
+                await ModalWindowHelper.ShowModalWindow(this, pay, InputSearchProduct);
 
                 // ✅ ПРАВИЛЬНАЯ замена Task.Delay: 
                 // Ждём, пока UI-поток ТОЧНО закроет и дорисует всё, что нужно. 
@@ -17751,11 +18108,27 @@ namespace Cash8Avalon
 
                 // 🔥 ИСПРАВЛЕНО: Безопасная проверка Tag. Convert.ToBoolean может упасть, 
                 // если Tag = null или строка. Конструкция "is true" работает железобетонно.
-                if (pay_form.Tag is true)
+                if (pay != pay_form)
+                {
+                    // Поле обнулили в Cleanup(): окно чека закрыли из-под модалки.
+                    MainStaticClass.write_event_in_log(
+                        "show_pay_form: окно чека закрыто во время оплаты (pay_form очищен в Cleanup), завершение без Tag",
+                        "Документ чек", numdoc.ToString());
+                }
+
+                // 🔥 Безопасная проверка Tag: "is true" работает железобетонно
+                // (Tag = null или строка не упадёт).
+                if (pay != null && pay.Tag is true)
                 {
                     // Даем UI еще один цикл на подготовку к закрытию главного окна
                     await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-                    this.Close();
+
+                    // Окно могло уже закрыться (Cleanup выставил _isDisposed) —
+                    // повторный Close не нужен и небезопасен.
+                    if (!_isDisposed && this.IsVisible)
+                    {
+                        this.Close();
+                    }
                 }
                 else
                 {
@@ -17775,6 +18148,16 @@ namespace Cash8Avalon
                     // Присвоение ссылок = 0 тактов процессора
                     pay_form.cc = null;
                     pay_form = null;
+                }
+
+                // v13: оплата завершена — добираем тихие пересчёты, отложенные
+                // гардом (cancel_action успевает отложить, замок ещё стоял).
+                // После УСПЕШНОЙ оплаты добор не нужен: окно закрывается
+                // (Cleanup → _isDisposed), а чек заблокирован (PaymentAttempted) —
+                // пересчёт по заблокированному чеку запрещён гардом.
+                if (_finTabDirty && !_isDisposed && !PaymentAttempted)
+                {
+                    _ = RefreshFinTableAsync();
                 }
             }
         }
@@ -18048,11 +18431,13 @@ namespace Cash8Avalon
                             return false; // Ошибка записи в БД
                     }
 
-                    // ✅ ИСПРАВЛЕНИЕ: Если признак Extra включен — отменяем печать, открываем ящик и закрываем чек
+                    // ✅ Если признак Extra включен — отменяем печать и открываем ящик
+                    // (окно закроет show_pay_form по Tag=true).
                     if (this.Extra)
                     {
                         openDrawer();
-                        this.Close();
+                        // ★ this.Close() убран (ФИКС NRE при возврате): окно закроет
+                        // show_pay_form по Tag=true после закрытия модалки оплаты.
                         return true;
                     }
 
@@ -18063,7 +18448,11 @@ namespace Cash8Avalon
                     bool result2 = await printingUsingLibraries.print_sell_2_3_or_return_sell(this, 0);
                     if (!result2) return false;
 
-                    this.Close(); // Закрываем ТОЛЬКО если всё прошло успешно
+                    // ★ ФИКС NRE при возврате: раньше здесь стояло this.Close() — окно чека
+                    // закрывалось ИЗ-ПОД открытого модального окна оплаты. Cleanup() в OnClosed
+                    // обнулял pay_form раньше, чем show_pay_form читал pay_form.Tag →
+                    // NullReferenceException. Теперь окно закрывает show_pay_form по Tag=true,
+                    // который ProcessReturn ставит перед своим Close() — единый путь с продажей.
                     return true;
                 }
                 else
@@ -18076,22 +18465,21 @@ namespace Cash8Avalon
                             return false;
                     }
 
-                    // ✅ ИСПРАВЛЕНИЕ: Если признак Extra включен — отменяем печать, открываем ящик и закрываем чек
+                    // ✅ Если признак Extra включен — отменяем печать и открываем ящик
+                    // (окно закроет show_pay_form по Tag=true).
                     if (this.Extra)
                     {
                         openDrawer();
-                        this.Close();
+                        // ★ this.Close() убран (ФИКС NRE при возврате): окно закроет
+                        // show_pay_form по Tag=true после закрытия модалки оплаты.
                         return true;
                     }
 
                     PrintingUsingLibraries printingUsingLibraries = new PrintingUsingLibraries();
                     bool printResult = await printingUsingLibraries.print_sell_2_or_return_sell(this);
 
-                    if (printResult)
-                    {
-                        this.Close(); // Закрываем ТОЛЬКО если всё прошло успешно
-                    }
-
+                    // ★ this.Close() убран (ФИКС NRE при возврате): окно закроет
+                    // show_pay_form по Tag=true (см. комментарий в ветке УСН 3/5).
                     return printResult;
                 }
             }
@@ -18928,8 +19316,12 @@ namespace Cash8Avalon
             snapshot.Sum1[1] = sum1[1];
             snapshot.Sum1[2] = sum1[2];
 
-            // action_num_doc — клон списка (List<int> мутабельный, writer живёт в фоне)
-            snapshot.ActionNumDoc = action_num_doc.ToArray();
+            // v13: берём «стабильный» список — результат последнего ЗАВЕРШЁННОГО
+            // пересчёта акций. Сам action_num_doc во время очередного пересчёта
+            // обнуляется и наполняется заново (ProcessingOfActions), и снапшот
+            // мог увидеть пустой/недозаполненный список. Клон обязателен:
+            // List<int> мутабельный, writer живёт в фоне.
+            snapshot.ActionNumDoc = _actionNumDocStable.ToArray();
 
             // Клонируем строки чека: ProductItem мутабельный (скан-дубликат делает Quantity++
             // на том же объекте) — writer обязан работать с зафиксированной копией.
@@ -19249,6 +19641,7 @@ namespace Cash8Avalon
                     if (snapshot.LastRewrite)
                     {
                         IsNewCheck = false;
+                        UpdateFinTabVisibility(); // v9: документ не новый — скрыть фин. вкладку
                         if (this.check_type.SelectedIndex == 0)
                         {
                             SendDataToCustomerScreen(0, 0, 0);
@@ -19257,6 +19650,7 @@ namespace Cash8Avalon
                     else
                     {
                         IsNewCheck = true;
+                        UpdateFinTabVisibility(); // v9: снова новый чек — показать фин. вкладку
                         if (this.check_type.SelectedIndex == 0)
                         {
                             SendDataToCustomerScreen(1, 0, 1);
@@ -19414,12 +19808,24 @@ namespace Cash8Avalon
                         customerScreen.ListCheckPositions.Add(checkPosition);
                     }
 
-                    this.txtB_total_sum.Text = calculation_of_the_sum_of_the_document().ToString() + " / " +
-                                               Math.Round(
-                                                       Convert.ToDouble(dataTable.Compute("Sum(sum_at_discount)",
-                                                           (string)null)), 2)
-                                                   .ToString(
-                                                       "F2"); //calculation_of_the_sum_of_the_document().ToString() +" / "+Convert.ToDouble(dataTable.Compute("Sum(sum_at_discount)", (string)null)).ToString("F2");                        
+                    // v12: единый формат шапки «сумма без скидки / итог после акций».
+                    // Слева раньше шла сумма со скидками позиций
+                    // (calculation_of_the_sum_of_the_document), а не полная сумма.
+                    try
+                    {
+                        if (dataTable != null && dataTable.Rows.Count > 0)
+                        {
+                            CacheHeaderFinalSum(Convert.ToDecimal(
+                                dataTable.Compute("Sum(sum_at_discount)", (string)null)));
+                        }
+                    }
+                    catch (Exception exCompute)
+                    {
+                        Console.WriteLine(
+                            $"✗ v12: итог из таблицы акций не получен (SendDataToCustomerScreen): {exCompute.Message}");
+                    }
+
+                    UpdateHeaderSumsField();
 
 
                     string message = JsonConvert.SerializeObject(customerScreen, Formatting.Indented,
@@ -19455,38 +19861,77 @@ namespace Cash8Avalon
                 return dataTable;
             }
 
-            ProcessingOfActions processingOfActions = new ProcessingOfActions();
-            processingOfActions.cc = this;
-            action_num_doc = new List<int>(); //При каждом пересчете список предварительно обнуляется
-            Console.WriteLine($"✓ Создание дт ");
-            processingOfActions.dt = processingOfActions.CreateDataTableFromProducts(_productsData);
-            Console.WriteLine($"✓ Установка флага показа сообщений ");
-            processingOfActions.show_messages = show_messages;
-
-            MainStaticClass.write_event_in_log(" Попытка обработать акции по штрихкодам ", "Документ чек",
-                numdoc.ToString());
-            Console.WriteLine($"✓ Перед  Попытка обработать акции по штрихкодам");
-            foreach (string barcode in action_barcode_list)
+            // v14: ТИХИЙ пересчёт запрещён в период оплаты/блокировки НЕЗАВИСИМО
+            // от точки входа. Раньше гард стоял только на входах
+            // (MarkFinTabChanged / RefreshFinTableAsync), но тихий пересчёт
+            // стартует и из хвоста скан-записи (ApplySuccessfulWriteToUi ->
+            // SendDataToCustomerScreen), и из ProcessClientDiscount — те гарда
+            // не знали, и во время оплаты такой пересчёт затирал
+            // _actionNumDocStable повторным применением акций на уже
+            // обработанном чеке. Боевой режим (show_messages=true) не
+            // блокируется никогда. Оба вызывающих тихого режима
+            // (RefreshFinTableAsync, SendDataToCustomerScreen) переживают null.
+            if (!show_messages && (_isPayFormOpening || !selection_goods || PaymentAttempted))
             {
-                await processingOfActions.to_define_the_action_dt(barcode);
+                return dataTable;
             }
 
-            Console.WriteLine($"✓ После обработки акции по штрихкодам");
-            Console.WriteLine($"✓ Перед  Попытка обработать акции по клиентам");
-            if (client.Tag != null)
+            // v14: все пересчёты акций сериализуются одним замком. Боевой
+            // расчёт при входе в оплату дождётся поздний тихий хвост и
+            // стартует на чистом action_num_doc — ровно то, что делал дренаж
+            // _finRefreshRunning, но теперь без дыр (хвост записи под дренаж
+            // не подпадал). Гард стоит ДО захвата замка: заблокированные
+            // тихие пересчёты в очереди не копятся. Дедлока нет: вложенных
+            // await-ов этого же метода внутри тела нет, все вызовы
+            // RefreshFinTableAsync — fire-and-forget.
+            await _actionRecalcLock.WaitAsync();
+            try
             {
-                await processingOfActions.to_define_the_action_personal_dt(this.client.Tag.ToString());
+                ProcessingOfActions processingOfActions = new ProcessingOfActions();
+                processingOfActions.cc = this;
+                action_num_doc = new List<int>(); //При каждом пересчете список предварительно обнуляется
+                Console.WriteLine($"✓ Создание дт ");
+                processingOfActions.dt = processingOfActions.CreateDataTableFromProducts(_productsData);
+                Console.WriteLine($"✓ Установка флага показа сообщений ");
+                processingOfActions.show_messages = show_messages;
+
+                MainStaticClass.write_event_in_log(" Попытка обработать акции по штрихкодам ", "Документ чек",
+                    numdoc.ToString());
+                Console.WriteLine($"✓ Перед  Попытка обработать акции по штрихкодам");
+                foreach (string barcode in action_barcode_list)
+                {
+                    await processingOfActions.to_define_the_action_dt(barcode);
+                }
+
+                Console.WriteLine($"✓ После обработки акции по штрихкодам");
+                Console.WriteLine($"✓ Перед  Попытка обработать акции по клиентам");
+                if (client.Tag != null)
+                {
+                    await processingOfActions.to_define_the_action_personal_dt(this.client.Tag.ToString());
+                }
+
+                Console.WriteLine($"✓ После обработки акции по клиентам и перед основной обработкой акций ");
+
+                await processingOfActions.to_define_the_action_dt();
+
+                dataTable = processingOfActions.dt;
+
+                // v13: пересчёт ЗАВЕРШЁН — фиксируем итоговый список номеров акций
+                // в «стабильной» копии для снапшота записи чека (см. поле
+                // _actionNumDocStable). Отдельно боевой (show_messages=true) и тихий
+                // режимы здесь не различаются: оба завершены, оба валидны для снапшота.
+                // v14: присвоение под замком — в стабильную копию попадает только
+                // цельный результат очередного завершённого пересчёта.
+                _actionNumDocStable = new List<int>(action_num_doc);
+
+                if (show_messages) //если с показом сообщений, то это уже боевой режим 
+                {
+                    have_action = processingOfActions.have_action;
+                }
             }
-
-            Console.WriteLine($"✓ После обработки акции по клиентам и перед основной обработкой акций ");
-
-            await processingOfActions.to_define_the_action_dt();
-
-            dataTable = processingOfActions.dt;
-
-            if (show_messages) //если с показом сообщений, то это уже боевой режим 
+            finally
             {
-                have_action = processingOfActions.have_action;
+                _actionRecalcLock.Release();
             }
 
             return dataTable;
@@ -19530,7 +19975,12 @@ namespace Cash8Avalon
                 string mark = row["marking"] != DBNull.Value ? row["marking"].ToString() : "0";
 
                 // Восстанавливаем флаги из резервной копии (созданной в BackupProductsData)
-                ProductItem backupItem = FindBackupItem(code, mark);
+                // v13: источник флагов — бэкап, но он создаётся только перед оплатой
+                // (BackupProductsData в show_pay_form). Во время НАБОРА чека бэкап
+                // пуст, и предпросмотр фин. вкладки терял IsFractional/IsMarked/
+                // IsSertificate (весовой товар показывался целым числом).
+                // Фолбэк — живой _productsData: в нём товары с корректными флагами.
+                ProductItem backupItem = FindBackupItem(code, mark) ?? FindLiveProductItem(code, mark);
 
                 var product = new ProductItem
                 {
@@ -19584,6 +20034,24 @@ namespace Cash8Avalon
             // 2. Если не нашли по маркировке — ищем только по коду
             //    (для обычных товаров с mark = "0")
             return _productsDataBackup.FirstOrDefault(p => p.Code == code);
+        }
+
+        /// <summary>
+        /// v13: как FindBackupItem, но в живом _productsData — источник флагов
+        /// для предпросмотра фин. вкладки во время набора чека (бэкап тогда пуст).
+        /// Логика поиска та же: маркированные/сертификаты — по коду И маркировке,
+        /// обычные товары — только по коду.
+        /// </summary>
+        private ProductItem FindLiveProductItem(int code, string mark)
+        {
+            if (!string.IsNullOrEmpty(mark) && mark.Trim() != "0")
+            {
+                var item = _productsData.FirstOrDefault(p =>
+                    p.Code == code && p.Mark == mark);
+                if (item != null) return item;
+            }
+
+            return _productsData.FirstOrDefault(p => p.Code == code);
         }
 
         private async void SendUDPMessage(string message)
@@ -20111,6 +20579,10 @@ namespace Cash8Avalon
                     return;
                 }
 
+                // v9: добавление товара — вернуть кассира на вкладку «Товары»,
+                // если он в этот момент смотрел «товары(фин.)»
+                SwitchToProductsTab();
+
                 // 2. Проверка на пустой ввод
                 if (string.IsNullOrEmpty(search_param))
                 {
@@ -20623,7 +21095,7 @@ namespace Cash8Avalon
 
                     // ✅ takeFocus: false — фокус решает RestoreFocusToSearchBoxAsync ниже,
                     // пост Focus() из SelectProductRow здесь был лишним (он перебивался).
-                    SelectProductRow(productIndex, takeFocus: false);
+                    SelectProductRow(productIndex, takeFocus: false, bottomAlign: true);
                     //_productsScrollViewer?.Focus();
                     await RestoreFocusToSearchBoxAsync();
                     return;
@@ -20880,20 +21352,11 @@ namespace Cash8Avalon
 
                 try
                 {
-                    if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-                    {
-                        this.Topmost = true;
-                        Dispatcher.UIThread.Post(() =>
-                        {
-                            try
-                            {
-                                this.Topmost = false;
-                            }
-                            catch
-                            {
-                            }
-                        }, DispatcherPriority.ApplicationIdle);
-                    }
+                    // ★ v6: "трюк с Topmost" только когда окно реально НЕ активно и не
+                    // чаще лимитера (TryLinuxTopmostJuggle). Метод вызывается на КАЖДЫЙ
+                    // скан товара, а окно при этом почти всегда уже активно — раньше
+                    // каждый скан гонял WM через два restack'а (Topmost true -> false).
+                    TryLinuxTopmostJuggle(this);
 
                     // Avalonia 12: IFocusManager.ClearFocus() удалён.
                     // Снятие фокуса здесь не требуется: Focus() на поле сам переносит фокус
@@ -20932,25 +21395,17 @@ namespace Cash8Avalon
                 try
                 {
                     // 2. Принудительно делаем окно активным
-                    this.Activate();
+                    // ★ v6: Activate() только при реальной потере активности — на
+                    // активном окне он шлёт в WM _NET_ACTIVE_WINDOW впустую.
+                    if (!this.IsActive)
+                    {
+                        this.Activate();
+                    }
 
                     // 3. "Ядерный трюк" для Linux
-                    if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-                    {
-                        this.Topmost = true;
-                        Dispatcher.UIThread.Post(() =>
-                        {
-                            try
-                            {
-                                this.Topmost = false;
-                            }
-                            catch
-                            {
-                                /* Тихо игнорируем, если окно уже умерло */
-                            }
-                        },
-                            DispatcherPriority.ApplicationIdle);
-                    }
+                    // ★ v6: через общий лимитер TryLinuxTopmostJuggle (неактивное окно +
+                    // не чаще TOPMOST_JUGGLE_MIN_INTERVAL_MS на все окна кассы).
+                    TryLinuxTopmostJuggle(this);
 
                     // 4. Устанавливаем фокус ИМЕННО НА ТАБЛИЦУ (ScrollViewer), чтобы работали +/- 
                     if (_productsScrollViewer != null)
@@ -20977,6 +21432,79 @@ namespace Cash8Avalon
             }, DispatcherPriority.Render);
         }
 
+        // ===================================================================
+        // ★ v6: Защита оконного менеджера X11 от шторма Activate/Topmost
+        // ===================================================================
+
+        /// <summary>
+        /// v6: разрешает не чаще одного "манёвра окна" (переключение Topmost) за
+        /// minIntervalMs на ВСЕ окна кассы (статический лимитер).
+        /// </summary>
+        private static bool TryAcquireWindowJuggleSlot(int minIntervalMs)
+        {
+            lock (_topmostJuggleLock)
+            {
+                var nowUtc = DateTime.UtcNow;
+                if ((nowUtc - _lastTopmostJuggleUtc).TotalMilliseconds < minIntervalMs)
+                {
+                    return false;
+                }
+                _lastTopmostJuggleUtc = nowUtc;
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// v6: безопасный "трюк с Topmost" для Linux. Выполняется ТОЛЬКО если:
+        ///  1) платформа Linux;
+        ///  2) окно живо и видимо;
+        ///  3) окно РЕАЛЬНО не активно (IsActive == false) — на активном окне манёвр
+        ///     бесполезен: WM и так держит его наверху, а переключение Topmost лишь
+        ///     штормит его restack'ами (два ClientMessage _NET_WM_STATE за раз);
+        ///  4) общий лимитер пропускает (не чаще TOPMOST_JUGGLE_MIN_INTERVAL_MS).
+        /// </summary>
+        private void TryLinuxTopmostJuggle(Window window)
+        {
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Linux)) return;
+            if (window == null || !window.IsVisible) return;
+
+            try
+            {
+                if (window.IsActive) return; // окно уже наверху — WM не трогаем
+            }
+            catch
+            {
+                return; // окно разрушается — в WM не лезем
+            }
+
+            if (!TryAcquireWindowJuggleSlot(TOPMOST_JUGGLE_MIN_INTERVAL_MS)) return;
+
+            try
+            {
+                window.Topmost = true;
+
+                // Сбрасываем Topmost в idle, чтобы WM успел отработать
+                Dispatcher.UIThread.Post(() =>
+                {
+                    try
+                    {
+                        window.Topmost = false;
+                    }
+                    catch
+                    {
+                        // Окно могло закрыться за idle-паузу — тихо игнорируем
+                    }
+                }, DispatcherPriority.ApplicationIdle);
+
+                Console.WriteLine("[Focus] v6: Topmost-манёвр выполнен (окно было неактивно)");
+            }
+            catch (Exception ex)
+            {
+                // Синхронные ошибки X11/DBus при установке Topmost — не крашим кассу
+                Console.WriteLine($"[Focus] v6: Ошибка установки Topmost: {ex.Message}");
+            }
+        }
+
         private async Task ActivateWindow(Window window)
         {
             if (window == null) return;
@@ -20990,7 +21518,14 @@ namespace Cash8Avalon
                     try
                     {
                         // Попытка активировать окно
-                        window.Activate();
+                        // ★ v6: Activate() шлёт в WM _NET_ACTIVE_WINDOW. Вызов ActivateWindow
+                        // почти всегда происходит СРАЗУ ПОСЛЕ закрытия модального диалога,
+                        // когда окно чека и так активно — раньше каждый вызов был спамом
+                        // в WM. Дёргаем WM только при реальной потере активности.
+                        if (!window.IsActive)
+                        {
+                            window.Activate();
+                        }
                     }
                     catch (InvalidOperationException)
                     {
@@ -21007,36 +21542,13 @@ namespace Cash8Avalon
                     }
 
                     // Для Linux - трюк с Topmost
-                    if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-                    {
-                        try
-                        {
-                            window.Topmost = true;
-
-                            // Сбрасываем Topmost в_idle, чтобы WM успел отработать
-                            Dispatcher.UIThread.Post(() =>
-                            {
-                                try
-                                {
-                                    window.Topmost = false;
-                                }
-                                catch (Exception postEx)
-                                {
-                                    // Игнорируем ошибки сброса, но логируем на всякий случай
-                                    Console.WriteLine($"[Focus] Ошибка сброса Topmost: {postEx.Message}");
-                                    MainStaticClass.WriteRecordErrorLog(postEx, numdoc, MainStaticClass.CashDeskNumber,
-                                        "ActivateWindow_ResetTopmostError");
-                                }
-                            }, DispatcherPriority.ApplicationIdle);
-                        }
-                        catch (Exception ex)
-                        {
-                            // Ловим синхронные ошибки X11/DBus при установке Topmost = true
-                            Console.WriteLine($"[Focus] Ошибка установки Topmost: {ex.Message}");
-                            MainStaticClass.WriteRecordErrorLog(ex, numdoc, MainStaticClass.CashDeskNumber,
-                                "ActivateWindow_SetTopmostError");
-                        }
-                    }
+                    // ★ v6: через общий лимитер TryLinuxTopmostJuggle. Окно чека после
+                    // закрытия диалога в 99% случаев уже активно (IsActive == true), так
+                    // что раньше КАЖДЫЙ вызов гонял WM через два restack'а (Topmost
+                    // true -> false), а при скане маркированного товара вызовов несколько
+                    // подряд — получался шторм, на котором слабые WM (metacity/marco/
+                    // openbox) зависают и роняют X-сессию.
+                    TryLinuxTopmostJuggle(window);
                 }, DispatcherPriority.Render);
 
                 // Дайте оконному менеджеру время отреагировать
@@ -21190,81 +21702,6 @@ namespace Cash8Avalon
             }
         }
 
-        //private void ScrollToProductRow(int gridRowIndex)
-        //{
-        //    try
-        //    {
-        //        if (_productsScrollViewer == null)
-        //            return;
-
-        //        // Проверяем, это последняя строка?
-        //        bool isLastRow = (gridRowIndex == _productsCurrentRow - 1);
-
-        //        if (isLastRow)
-        //        {
-        //            // Для последней строки - прокрутка до конца
-        //            double maxScroll = _productsScrollViewer.Extent.Height - _productsScrollViewer.Viewport.Height;
-        //            if (maxScroll > 0)
-        //            {
-        //                _productsScrollViewer.Offset = new Vector(0, maxScroll);
-        //            }
-        //        }
-        //        else
-        //        {
-        //            // Для остальных строк - обычный расчет
-        //            double rowHeight = 40;
-        //            double targetPosition = (gridRowIndex - 1) * rowHeight;
-        //            _productsScrollViewer.Offset = new Vector(0, targetPosition);
-        //        }
-        //    }
-        //    catch (Exception ex)
-        //    {
-        //        Console.WriteLine($"Ошибка при прокрутке: {ex.Message}");
-        //        Dispatcher.UIThread.InvokeAsync(async () =>
-        //        {
-        //            await MessageBoxHelper.Show($"Ошибка при прокрутке: {ex.Message}", "Прокрутка",
-        //                MessageBoxButton.OK, MessageBoxType.Error, this);
-        //        });
-        //    }
-        //}
-
-        private void ScrollToProductRow(int gridRowIndex)
-        {
-            try
-            {
-                if (_productsScrollViewer == null)
-                    return;
-
-                const double rowHeight = 40;
-
-                // Рассчитываем целевую позицию: индекс * высоту строки
-                // Для строки 0 = 0px, для строки 1 = 40px и т.д.
-                double targetPosition = gridRowIndex * rowHeight;
-
-                // Получаем текущую максимальную прокрутку
-                double maxScroll = _productsScrollViewer.Extent.Height - _productsScrollViewer.Viewport.Height;
-
-                // Защита от отрицательных значений и выхода за границы
-                if (targetPosition < 0)
-                    targetPosition = 0;
-
-                if (targetPosition > maxScroll)
-                    targetPosition = maxScroll;
-
-                _productsScrollViewer.Offset = new Vector(0, targetPosition);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Ошибка при прокрутке: {ex.Message}");
-
-                _ = Dispatcher.UIThread.InvokeAsync(async () =>
-                {
-                    await MessageBoxHelper.Show($"Ошибка при прокрутке: {ex.Message}",
-                        "Прокрутка", MessageBoxButton.OK, MessageBoxType.Error, this);
-                });
-            }
-        }
-
         private async Task AddSingleProductToGrid(ProductItem productItem)
         {
             await Dispatcher.UIThread.InvokeAsync(() =>
@@ -21304,17 +21741,10 @@ namespace Cash8Avalon
         {
             try
             {
-                // Даем время на Layout Pass (10-50ms достаточно)
-                await Task.Delay(10);
-
-                await Dispatcher.UIThread.InvokeAsync(() =>
-                {
-                    // ✅ ТОЛЬКО прокрутка, Focus() убран. Он выполнялся на Render-приоритете
-                    // через ~10 мс — ПОЗЖЕ RestoreFocusToSearchBoxAsync — и перебивал возврат
-                    // фокуса в поле поиска после скана (последней всегда выигрывала таблица;
-                    // при занятом dispatcher порядок менялся — поведение «плавало»).
-                    ScrollToProductRow(gridRowIndex);
-                }, DispatcherPriority.Render);
+                // ✅ v7: прокрутка по реальной геометрии ПОСЛЕ layout pass
+                // (EnsureProductRowVisibleAsync). Focus() по-прежнему не трогаем —
+                // возврат в поле поиска делает RestoreFocusToSearchBoxAsync.
+                await EnsureProductRowVisibleAsync(gridRowIndex, bottomAlign: true);
             }
             catch (Exception ex)
             {
@@ -21595,6 +22025,9 @@ namespace Cash8Avalon
                     NumSales.IsVisible = false;
                     Console.WriteLine("✓ CheckType включен, NumSales скрыт");
                 }
+
+                // v9: вкладка «товары(фин.)» — показать/скрыть по состоянию чека
+                UpdateFinTabVisibility();
             }
             catch (Exception ex)
             {
@@ -22327,7 +22760,8 @@ namespace Cash8Avalon
         //    }
         //}
 
-        private void SelectProductRow(int dataIndex, bool takeFocus = true, bool scroll = true)
+        private void SelectProductRow(int dataIndex, bool takeFocus = true, bool scroll = true,
+            bool bottomAlign = false)  // ✅ v7: true — плюсованная строка прижимается к низу
         {
             try
             {
@@ -22367,7 +22801,7 @@ namespace Cash8Avalon
                 // её. scroll: false передаёт только путь нового товара.)
                 if (scroll)
                 {
-                    ScrollToSelectedRow(gridRowIndex);
+                    ScrollToSelectedRow(gridRowIndex, bottomAlign);
                 }
 
                 // УСТАНАВЛИВАЕМ ФОКУС НА SCROLLVIEWER (опционально: скан-путь сам решает,
@@ -22392,42 +22826,804 @@ namespace Cash8Avalon
             }
         }
 
-        private void ScrollToSelectedRow(int gridRowIndex)
+        private void ScrollToSelectedRow(int gridRowIndex, bool bottomAlign = false)
+        {
+            // ✅ v7: прокрутка по РЕАЛЬНОЙ геометрии строк (EnsureProductRowVisibleCore).
+            // bottomAlign: false — «обеспечить видимость» (навигация/клик/загрузка чека
+            // не дёргают вид, если строка уже полностью видна);
+            // bottomAlign: true — плюсованную строку прижать к низу видимой области.
+            EnsureProductRowVisibleCore(gridRowIndex, bottomAlign);
+        }
+
+        // ✅ v7: поиск Border строки данных по Grid.Row (Tag = индекс в _productsData).
+        // Временные оверлеи FlashCellBorder живут в той же строке Grid, но без Tag —
+        // фильтр по Tag исключает их из поиска.
+        private Border FindProductRowBorder(int dataIndex)
+        {
+            if (_productsTableGrid == null) return null;
+
+            foreach (Control child in _productsTableGrid.Children)
+            {
+                if (child is Border b && Grid.GetRow(b) == dataIndex && b.Tag is int)
+                {
+                    return b;
+                }
+            }
+
+            return null;
+        }
+
+        // ✅ v7: приведение строки товара к видимой области по реальной геометрии.
+        // rowTop берётся из TranslatePoint Border'а строки в координатах
+        // _productsTableGrid (контентные координаты, не зависят от Offset) — корректно
+        // и для строк 40px, и для «распухших» из-за переноса наименования.
+        // bottomAlign = false (навигация/клик/загрузка чека): строка уже полностью
+        // видна — вид НЕ трогаем; ниже видимой области — прижимаем низом к нижней
+        // кромке; выше — показываем от её верха.
+        // bottomAlign = true (плюсование количества / новая строка): v8 — если строка
+        // уже полностью видна, вид НЕ трогаем (меньше движений); иначе низ строки
+        // прижимается к нижней кромке вьюпорта; прокрутить некуда (короткий чек,
+        // maxScroll = 0) — вид остаётся на своём месте.
+        private void EnsureProductRowVisibleCore(int dataIndex, bool bottomAlign)
         {
             try
             {
-                if (_productsScrollViewer == null) return;
+                if (_productsScrollViewer == null || _productsTableGrid == null) return;
+                if (dataIndex < 0 || dataIndex >= _productsData.Count) return;
 
-                const double rowHeight = 40;
+                Border rowBorder = FindProductRowBorder(dataIndex);
 
-                // Рассчитываем позицию: индекс * высоту (0-я строка теперь вверху)
-                double targetPosition = gridRowIndex * rowHeight;
+                const double fallbackRowHeight = 40;
 
-                double maxScroll = Math.Max(0,
-                    _productsScrollViewer.Extent.Height - _productsScrollViewer.Viewport.Height);
+                double rowTop;
+                double rowHeight;
 
-                if (targetPosition > maxScroll) targetPosition = maxScroll;
-                if (targetPosition < 0) targetPosition = 0;
-
-                // Логика видимости (упрощенная)
-                double viewportTop = _productsScrollViewer.Offset.Y;
-                double viewportBottom = viewportTop + _productsScrollViewer.Viewport.Height;
-                bool isVisible = (targetPosition >= viewportTop) && (targetPosition + rowHeight <= viewportBottom);
-
-                if (!isVisible)
+                if (rowBorder != null && rowBorder.IsArrangeValid && rowBorder.Bounds.Height > 0)
                 {
-                    _productsScrollViewer.Offset = new Vector(0, targetPosition);
+                    Point? pt = rowBorder.TranslatePoint(new Point(0, 0), _productsTableGrid);
+                    rowTop = pt?.Y ?? (dataIndex * fallbackRowHeight);
+                    rowHeight = Math.Max(rowBorder.Bounds.Height, fallbackRowHeight);
+                }
+                else
+                {
+                    // Строка ещё не измерена (только что добавлена в Grid): sync-путь
+                    // работает по оценке 40px на строку; точный расчёт сделает
+                    // EnsureProductRowVisibleAsync, дождавшись layout pass.
+                    rowTop = dataIndex * fallbackRowHeight;
+                    rowHeight = fallbackRowHeight;
+                }
+
+                double viewportH = _productsScrollViewer.Viewport.Height;
+                double maxScroll = Math.Max(0, _productsScrollViewer.Extent.Height - viewportH);
+                double cur = _productsScrollViewer.Offset.Y;
+                double rowBottom = rowTop + rowHeight;
+                double newOffset;
+
+                // v8: строка уже полностью видна — вид НЕ трогаем В ЛЮБОМ режиме.
+                // Раньше проверка была только в bottomAlign=false, и плюсование
+                // видимой строки дёргало список к нижней кромке без необходимости.
+                // Допуск 0.5px отсекает срезанные доли пикселя на границах вьюпорта.
+                if (rowTop >= cur - 0.5 && rowBottom <= cur + viewportH + 0.5)
+                {
+                    return; // строка уже полностью видна — вид не трогаем
+                }
+
+                if (bottomAlign)
+                {
+                    // Строка не видна (или видна частично) — низ строки к нижней кромке
+                    newOffset = rowBottom - viewportH;
+                }
+                else
+                {
+                    // Минимальный дожим: ниже видимой области — прижать низом,
+                    // выше — показать от её верха
+                    newOffset = (rowBottom > cur + viewportH) ? (rowBottom - viewportH) : rowTop;
+                }
+
+                if (newOffset > maxScroll) newOffset = maxScroll;
+                if (newOffset < 0) newOffset = 0;
+
+                // Порог 0.5px: не переприсваиваем Offset без реального сдвига
+                if (Math.Abs(newOffset - cur) > 0.5)
+                {
+                    _productsScrollViewer.Offset = new Vector(_productsScrollViewer.Offset.X, newOffset);
                 }
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"✗ Ошибка при прокрутке: {ex.Message}");
-                Dispatcher.UIThread.InvokeAsync(async () =>
-                {
-                    await MessageBoxHelper.Show($"✗ Ошибка при прокрутке: {ex.Message}", "ScrollToSelectedRow",
-                        MessageBoxButton.OK, MessageBoxType.Error, this);
-                });
+                Console.WriteLine($"✗ Ошибка приведения строки товаров к видимой области: {ex.Message}");
             }
+        }
+
+        // ✅ v7: асинхронный вариант для ТОЛЬКО ЧТО добавленной строки: дожидается
+        // layout pass (строка измерена и расставлена) и только затем прокручивает по
+        // реальной геометрии. Прежний Task.Delay(10) + приоритет Render шли по
+        // устаревшему Extent при занятом диспетчере — источник «плавающего»
+        // пропадания новой строки за пределами экрана.
+        private async Task EnsureProductRowVisibleAsync(int dataIndex, bool bottomAlign)
+        {
+            try
+            {
+                if (_productsTableGrid == null || _productsScrollViewer == null) return;
+
+                for (int attempt = 0; attempt < 6; attempt++)
+                {
+                    Border b = FindProductRowBorder(dataIndex);
+                    if (b != null && b.IsArrangeValid && b.Bounds.Height > 0)
+                    {
+                        break;
+                    }
+
+                    await Task.Delay(20);
+                }
+
+                await Dispatcher.UIThread.InvokeAsync(
+                    () => EnsureProductRowVisibleCore(dataIndex, bottomAlign),
+                    DispatcherPriority.Background);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"✗ Ошибка отложенной прокрутки к строке товаров: {ex.Message}");
+            }
+        }
+
+        // =======================================================================
+        // v9: Вкладка «товары(фин.)» — предпросмотр чека ПОСЛЕ расчёта акций.
+        //
+        // Данные = результат ProcessingOfActions (to_define_the_action_dt(false)) —
+        // тот же тихий пересчёт, что уже питает «сумма / сумма-после-акций» в шапке.
+        // Пересчёт работает со своей копией DataTable (_productsData не мутируется),
+        // поэтому предпросмотр безопасен на любом этапе набора чека.
+        //
+        // Видимость: только новый чек продажи (IsNewCheck && SelectedIndex == 0) —
+        // именно для них считается ProcessingOfActions. Возврат/коррекция/закрытый
+        // документ — вкладка скрыта (UpdateFinTabVisibility).
+        //
+        // F4 — переключение Товары <-> товары(фин.). Пересчёт: при входе на вкладку
+        // (принудительно, F4 или клик) и при каждом изменении чека. v12: пересчёт
+        // идёт всегда (хук MarkFinTabChanged в UpdateTotalSum) — итог после акций
+        // нужен и шапке чека («сумма без скидки / итог»), даже когда вкладка скрыта.
+        // v13: КРОМЕ периода оплаты/блокировки чека (гард по _isPayFormOpening /
+        // selection_goods / PaymentAttempted — защита action_num_doc от гонки
+        // со снапшотом записи и от повторного применения акций в предпросмотре).
+        //
+        // Добавление товара (F7 -> поиск -> Enter) возвращает кассира на «Товары»
+        // (SwitchToProductsTab в FindProduct).
+        // =======================================================================
+
+        private void CreateFinTab()
+        {
+            try
+            {
+                if (_tabFin != null || _tabProducts == null) return;
+
+                TabControl tabControl = _tabProducts.Parent as TabControl;
+                if (tabControl == null)
+                {
+                    tabControl = _tabProducts.FindAncestorOfType<TabControl>();
+                }
+
+                if (tabControl == null)
+                {
+                    Console.WriteLine("⚠ v9: TabControl не найден — вкладка «товары(фин.)» не создана");
+                    return;
+                }
+
+                // 1. Прокручиваемые строки позиций (v11: шапка и «Итого» вынесены из прокрутки)
+                _finTableGrid = new Grid
+                {
+                    Background = Brushes.White,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Stretch
+                };
+
+                // 2. Колонки: та же адаптивная логика, что у таблицы товаров
+                int monitorWidth = 1920;
+                try
+                {
+                    var currentScreen = this.Screens.ScreenFromVisual(this);
+                    if (currentScreen != null)
+                    {
+                        monitorWidth = currentScreen.Bounds.Width;
+                    }
+                }
+                catch
+                {
+                    /* не удалось определить экран — остаёмся на 1920 */
+                }
+
+                GridLength[] finColumnLengths;
+                ScrollBarVisibility finHScroll = ScrollBarVisibility.Disabled;
+
+                if (monitorWidth < 1024)
+                {
+                    finColumnLengths = new[]
+                    {
+                        new GridLength(60, GridUnitType.Pixel),   // Код
+                        new GridLength(200, GridUnitType.Pixel),  // Наименование
+                        new GridLength(55, GridUnitType.Pixel),   // Кол-во
+                        new GridLength(90, GridUnitType.Pixel),   // Цена
+                        new GridLength(90, GridUnitType.Pixel),   // Цена ск.
+                        new GridLength(110, GridUnitType.Pixel),  // Сумма
+                        new GridLength(110, GridUnitType.Pixel),  // Сумма ск.
+                        new GridLength(50, GridUnitType.Pixel),   // Акция
+                        new GridLength(50, GridUnitType.Pixel),   // Подарок
+                        new GridLength(50, GridUnitType.Pixel),   // Акция2
+                        new GridLength(70, GridUnitType.Pixel)    // Марк
+                    };
+                    finHScroll = ScrollBarVisibility.Auto;
+                }
+                else
+                {
+                    finColumnLengths = new[]
+                    {
+                        new GridLength(1, GridUnitType.Star),
+                        new GridLength(4, GridUnitType.Star),
+                        new GridLength(1, GridUnitType.Star),
+                        new GridLength(1.2, GridUnitType.Star),
+                        new GridLength(1.2, GridUnitType.Star),
+                        new GridLength(1.2, GridUnitType.Star),
+                        new GridLength(1.2, GridUnitType.Star),
+                        new GridLength(0.9, GridUnitType.Star),
+                        new GridLength(0.9, GridUnitType.Star),
+                        new GridLength(0.9, GridUnitType.Star),
+                        new GridLength(70, GridUnitType.Pixel)
+                    };
+                }
+
+                // v11: замороженная шапка (row 0 контейнера) — не уезжает при прокрутке
+                _finHeaderGrid = new Grid
+                {
+                    Background = Brushes.LightBlue,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                _finHeaderGrid.RowDefinitions.Add(new RowDefinition(30, GridUnitType.Pixel));
+
+                // v11: строка «Итого» (row 2 контейнера) — всегда видна внизу вкладки,
+                // сколько бы позиций ни набрали
+                _finTotalGrid = new Grid
+                {
+                    Background = Brushes.LightBlue,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    VerticalAlignment = VerticalAlignment.Top
+                };
+                _finTotalGrid.RowDefinitions.Add(new RowDefinition(35, GridUnitType.Pixel));
+
+                foreach (var length in finColumnLengths)
+                {
+                    _finHeaderGrid.ColumnDefinitions.Add(new ColumnDefinition(length));
+                    _finTableGrid.ColumnDefinitions.Add(new ColumnDefinition(length));
+                    _finTotalGrid.ColumnDefinitions.Add(new ColumnDefinition(length));
+                }
+
+                // 3. Шапка — общий хелпер, как у таблицы товаров/сертификатов
+                CreateHeaderRow(_finHeaderGrid, new[]
+                {
+                    "Код", "Наименование", "Кол-во", "Цена", "Цена ск.", "Сумма", "Сумма ск.",
+                    "Акция", "Подарок", "Акция2", "Марк"
+                }, Brushes.LightBlue);
+
+                // 4. ScrollViewer (Focusable=false — вкладка только для просмотра,
+                //    не участвует в логике фокуса и +/-); прокручиваются только строки
+                _finScrollViewer = new ScrollViewer
+                {
+                    HorizontalScrollBarVisibility = finHScroll,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    Background = Brushes.White,
+                    Focusable = false,
+                    Content = _finTableGrid
+                };
+
+                // 5. Компоновка: шапка / прокручиваемые строки / «Итого» — по образцу
+                //    таблицы товаров (шапка + данные в одном контейнере)
+                var finContainer = new Grid();
+                finContainer.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                finContainer.RowDefinitions.Add(new RowDefinition(new GridLength(1, GridUnitType.Star)));
+                finContainer.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+
+                Grid.SetRow(_finHeaderGrid, 0);
+                finContainer.Children.Add(_finHeaderGrid);
+
+                Grid.SetRow(_finScrollViewer, 1);
+                finContainer.Children.Add(_finScrollViewer);
+
+                Grid.SetRow(_finTotalGrid, 2);
+                finContainer.Children.Add(_finTotalGrid);
+
+                // 6. TabItem
+                _tabFin = new TabItem
+                {
+                    Header = "Товары(фин.) F4",
+                    Content = finContainer
+                };
+                tabControl.Items.Add(_tabFin);
+
+                // 7. Вход на вкладку любым способом (F4 или клик) — свежий расчёт
+                tabControl.SelectionChanged += OnFinTabControlSelectionChanged;
+
+                // 8. Видимость по состоянию чека
+                UpdateFinTabVisibility();
+
+                Console.WriteLine("✓ v9: вкладка «товары(фин.)» создана");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"✗ v9: ошибка создания вкладки «товары(фин.)»: {ex.Message}");
+                _tabFin = null;
+                _finTableGrid = null;
+                _finHeaderGrid = null;
+                _finTotalGrid = null;
+                _finScrollViewer = null;
+            }
+        }
+
+        private TabControl FindFinTabControl()
+        {
+            TabControl tc = _tabFin?.Parent as TabControl;
+            if (tc == null && _tabFin != null)
+            {
+                tc = _tabFin.FindAncestorOfType<TabControl>();
+            }
+
+            return tc;
+        }
+
+        private void OnFinTabControlSelectionChanged(object? sender, SelectionChangedEventArgs e)
+        {
+            try
+            {
+                if (_tabFin == null) return;
+
+                TabControl tc = FindFinTabControl();
+                if (tc != null && ReferenceEquals(tc.SelectedItem, _tabFin))
+                {
+                    // Вход на вкладку (F4 или клик мышью) — всегда свежий расчёт
+                    _ = RefreshFinTableAsync(force: true);
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"✗ v9: ошибка SelectionChanged фин. вкладки: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Видимость вкладки «товары(фин.)»: только новый чек продажи.
+        /// При скрытии, если кассир находился на ней — возврат на «Товары».
+        /// </summary>
+        private void UpdateFinTabVisibility()
+        {
+            try
+            {
+                if (_tabFin == null) return;
+
+                bool show = IsNewCheck && CheckType != null && CheckType.SelectedIndex == 0;
+                _tabFin.IsVisible = show;
+
+                if (!show)
+                {
+                    TabControl tc = FindFinTabControl();
+                    if (tc != null && ReferenceEquals(tc.SelectedItem, _tabFin) && _tabProducts != null)
+                    {
+                        tc.SelectedItem = _tabProducts;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"✗ v9: ошибка видимости вкладки «товары(фин.)»: {ex.Message}");
+            }
+        }
+
+        /// <summary>F4: Товары <-> товары(фин.).</summary>
+        private void ToggleFinTab()
+        {
+            try
+            {
+                if (_tabFin == null || _tabProducts == null) return;
+
+                if (!_tabFin.IsVisible)
+                {
+                    // Не новый чек продажи — вкладки нет, F4 игнорируем
+                    return;
+                }
+
+                TabControl tc = FindFinTabControl();
+                if (tc == null) return;
+
+                if (ReferenceEquals(tc.SelectedItem, _tabFin))
+                {
+                    tc.SelectedItem = _tabProducts;
+                }
+                else
+                {
+                    tc.SelectedItem = _tabFin; // расчёт запустит SelectionChanged
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"✗ v9: ошибка переключения F4: {ex.Message}");
+            }
+        }
+
+        /// <summary>Возврат на «Товары», если кассир сейчас на фин. вкладке.</summary>
+        private void SwitchToProductsTab()
+        {
+            try
+            {
+                if (_tabFin == null || _tabProducts == null) return;
+
+                TabControl tc = FindFinTabControl();
+                if (tc != null && ReferenceEquals(tc.SelectedItem, _tabFin))
+                {
+                    tc.SelectedItem = _tabProducts;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"✗ v9: ошибка возврата на вкладку «Товары»: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Хук из UpdateTotalSum (любое изменение чека): пометить данные устаревшими
+        /// и запустить тихий пересчёт акций. Пересчёт идёт при любом состоянии
+        /// набора чека — итог после акций питает и фин. вкладку, и шапку чека
+        /// («сумма без скидки / итог»), КРОМЕ периода оплаты/блокировки (v13).
+        /// </summary>
+        private void MarkFinTabChanged()
+        {
+            _finTabDirty = true;
+
+            // v13: пока идёт оплата (_isPayFormOpening — с закрытия замка в
+            // show_pay_form до finally) или чек в «боевом» состоянии после
+            // расчёта акций (selection_goods == false с момента боевого расчёта
+            // до cancel_action; PaymentAttempted — чек заблокирован, товары
+            // остаются с применёнными акциями) тихий пересчёт НЕ запускаем:
+            // он обнуляет и наполняет action_num_doc, который читает снапшот
+            // записи чека (гонка с write_new_document), и строит таблицу из уже
+            // обработанных акциями товаров (повторное применение скидок).
+            // Отложенные пересчёты добираются в finally show_pay_form.
+            if (_isPayFormOpening || !selection_goods || PaymentAttempted)
+            {
+                return;
+            }
+
+            // v12: пересчёт запускаем всегда (не только при видимой фин. вкладке) —
+            // итог после акций нужен шапке чека («сумма без скидки / итог»).
+            // От параллельных запусков защищает _finRefreshRunning в RefreshFinTableAsync.
+            _ = RefreshFinTableAsync();
+        }
+
+        // =======================================================================
+        // v10: счётчик строк в заголовках табличных частей.
+        //
+        // Требование: при каждом апдейте табличной части заголовок вкладки
+        // показывает число строк, например «Товары(20)» (а также
+        // «Сертификаты(N)» и «товары(фин.)(N)»). Разметку не трогаем: Header
+        // переприсваивается целиком из базового имени и счётчика; счётчик
+        // виден всегда, включая ноль — «Товары(0)» на пустом чеке.
+        //
+        // Точки вызова: инициализация (после CreateFinTab), UpdateTotalSum
+        // (центральный хук всех изменений чека — v9), RefreshProductsGrid
+        // (перестроение сетки товаров), SetCertificatesFromPay (сертификаты
+        // из окна оплаты), загрузка чека возврата и RenderFinTable — фин.
+        // вкладка ведёт собственный счётчик строк (_finTabRowCount).
+        // =======================================================================
+
+        private const string TabProductsBaseHeader = "Товары";
+        private const string TabCertificatesBaseHeader = "Сертификаты";
+        private const string TabFinBaseHeader = "Товары(фин.) F4";
+
+        private void UpdateTabHeaders()
+        {
+            try
+            {
+                if (_tabProducts != null)
+                {
+                    _tabProducts.Header = $"{TabProductsBaseHeader}({_productsData?.Count ?? 0})";
+                }
+
+                if (_tabCertificates != null)
+                {
+                    _tabCertificates.Header = $"{TabCertificatesBaseHeader}({_certificatesData?.Count ?? 0})";
+                }
+
+                if (_tabFin != null)
+                {
+                    _tabFin.Header = $"{TabFinBaseHeader}({_finTabRowCount})";
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"✗ v10: ошибка обновления заголовков вкладок: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Тихий пересчёт акций (to_define_the_action_dt(false)) и перерисовка
+        /// фин. вкладки. Защита от параллельных запусков: пока один пересчёт идёт,
+        /// новые изменения копятся в _finTabDirty и добираются после завершения.
+        /// </summary>
+        private async Task RefreshFinTableAsync(bool force = false)
+        {
+            try
+            {
+                // v12: гард «только при видимой вкладке» снят — итог после акций
+                // нужен шапке чека («сумма без скидки / итог») даже когда вкладка
+                // «товары(фин.)» скрыта. Строки вкладки рисуются только если видна.
+                bool finVisible = _tabFin != null && _tabFin.IsVisible;
+
+                // v13: дубль-гард платежа (см. MarkFinTabChanged): force-вход на
+                // вкладку (F4/клик) во время оплаты или при заблокированном чеке
+                // тоже не должен гнать пересчёт. _finTabDirty сохраняется — добор
+                // после снятия замка (finally show_pay_form).
+                if (_isPayFormOpening || !selection_goods || PaymentAttempted)
+                {
+                    return;
+                }
+
+                if (!IsNewCheck || CheckType == null || CheckType.SelectedIndex != 0)
+                {
+                    return;
+                }
+
+                if (_productsData.Count == 0)
+                {
+                    // Пустой чек — БД не дёргаем: итог в шапке и «Итого» вкладки в ноль
+                    CacheHeaderFinalSum(0);
+                    UpdateHeaderSumsField(0);
+                    if (finVisible)
+                    {
+                        RenderFinTable(new List<ProductItem>());
+                    }
+                    else
+                    {
+                        _finTabRowCount = 0;
+                        UpdateTabHeaders();
+                    }
+                    _finTabDirty = false;
+                    return;
+                }
+
+                if (_finRefreshRunning)
+                {
+                    // v13: force (вход на вкладку) при идущем пересчёте не теряем —
+                    // помечаем «грязно», завершающийся пересчёт доберёт по хвосту.
+                    if (force)
+                    {
+                        _finTabDirty = true;
+                    }
+
+                    return; // идёт другой пересчёт — он увидит _finTabDirty и доберёт
+                }
+
+                if (!force && !_finTabDirty)
+                {
+                    return;
+                }
+
+                _finRefreshRunning = true;
+                _finTabDirty = false;
+
+                try
+                {
+                    DataTable dataTable = await to_define_the_action_dt(false);
+
+                    // v12: правое число шапки — итог после всех известных акций
+                    if (dataTable != null && dataTable.Rows.Count > 0)
+                    {
+                        try
+                        {
+                            CacheHeaderFinalSum(Convert.ToDecimal(
+                                dataTable.Compute("Sum(sum_at_discount)", (string)null)));
+                        }
+                        catch (Exception exCompute)
+                        {
+                            Console.WriteLine(
+                                $"✗ v12: итог из таблицы акций не получен (RefreshFinTableAsync): {exCompute.Message}");
+                        }
+                    }
+
+                    // v12: шапка — «сумма без скидки / итог после акций»
+                    UpdateHeaderSumsField();
+
+                    List<ProductItem> finData =
+                        dataTable == null ? null : CreateProductsFromDataTable(dataTable);
+
+                    if (finVisible)
+                    {
+                        RenderFinTable(finData);
+                    }
+                    else
+                    {
+                        // Вкладка скрыта: строки не рисуем, но счётчик в заголовке
+                        // вкладки держим актуальным (v10)
+                        _finTabRowCount = finData?.Count ?? 0;
+                        UpdateTabHeaders();
+                    }
+                }
+                finally
+                {
+                    _finRefreshRunning = false;
+                }
+
+                // пока пересчитывали, чек опять изменился — добираем
+                // (v12: и при скрытой вкладке — шапка ждёт итог после акций)
+                if (_finTabDirty)
+                {
+                    _ = RefreshFinTableAsync();
+                }
+            }
+            catch (Exception ex)
+            {
+                _finRefreshRunning = false;
+                Console.WriteLine($"✗ v9: ошибка пересчёта вкладки «товары(фин.)»: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Перерисовка фин. таблицы (v11): строки позиций пересоздаются в прокручиваемой
+        /// сетке _finTableGrid; шапка (_finHeaderGrid) и «Итого» (_finTotalGrid) живут
+        /// вне ScrollViewer и потому всегда видны, сколько бы строк ни было.
+        /// </summary>
+        private void RenderFinTable(List<ProductItem> data)
+        {
+            try
+            {
+                if (_finTableGrid == null || _finTotalGrid == null) return;
+
+                // v10: счётчик строк фин. вкладки — в заголовок вкладки
+                _finTabRowCount = data?.Count ?? 0;
+                UpdateTabHeaders();
+
+                // 1. Сносим все строки прокручиваемой сетки (шапки в ней нет — v11)
+                _finTableGrid.Children.Clear();
+                _finTableGrid.RowDefinitions.Clear();
+
+                int rowIndex = 0;
+
+                // 2. Пустое состояние
+                if (data == null || data.Count == 0)
+                {
+                    _finTableGrid.RowDefinitions.Add(new RowDefinition(40, GridUnitType.Pixel));
+
+                    var emptyBorder = new Border
+                    {
+                        BorderBrush = Brushes.LightGray,
+                        BorderThickness = new Thickness(0, 0, 0, 1),
+                        Background = Brushes.White
+                    };
+                    Grid.SetColumnSpan(emptyBorder, 11);
+                    Grid.SetRow(emptyBorder, rowIndex);
+                    _finTableGrid.Children.Add(emptyBorder);
+
+                    var emptyText = new TextBlock
+                    {
+                        Text = "Нет данных: чек пуст или акции для него не рассчитываются",
+                        Margin = new Thickness(5, 0),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        Foreground = Brushes.Gray,
+                        FontSize = PRODUCT_FONT_SIZE,
+                        IsHitTestVisible = false
+                    };
+                    Grid.SetColumn(emptyText, 0);
+                    Grid.SetColumnSpan(emptyText, 11);
+                    Grid.SetRow(emptyText, rowIndex);
+                    _finTableGrid.Children.Add(emptyText);
+
+                    // v11: «Итого» в ноль — строка всегда видна и при пустом чеке
+                    RenderFinTotal(0, 0);
+                    return;
+                }
+
+                decimal totalSum = 0;
+                decimal totalSumAtDiscount = 0;
+
+                // 3. Строки позиций (как в таблице товаров, только без выделения/кликов)
+                for (int i = 0; i < data.Count; i++)
+                {
+                    ProductItem product = data[i];
+
+                    var rowDef = new RowDefinition(GridLength.Auto);
+                    rowDef.MinHeight = 40;
+                    _finTableGrid.RowDefinitions.Add(rowDef);
+
+                    var rowBorder = new Border
+                    {
+                        BorderBrush = Brushes.LightGray,
+                        BorderThickness = new Thickness(0, 0, 0, 1),
+                        Background = (i % 2 == 0) ? Brushes.White : Brushes.AliceBlue
+                    };
+                    Grid.SetColumnSpan(rowBorder, 11);
+                    Grid.SetRow(rowBorder, rowIndex);
+                    _finTableGrid.Children.Add(rowBorder);
+
+                    AddCell(_finTableGrid, 0, rowIndex, product.Code.ToString(), HorizontalAlignment.Right);
+                    AddCellWithWrap(_finTableGrid, 1, rowIndex, product.Tovar, HorizontalAlignment.Left);
+                    AddCell(_finTableGrid, 2, rowIndex,
+                        product.IsFractional ? product.Quantity.ToString("F3") : product.Quantity.ToString(),
+                        HorizontalAlignment.Right);
+                    AddCell(_finTableGrid, 3, rowIndex, product.Price.ToString("N2"), HorizontalAlignment.Right);
+                    AddCell(_finTableGrid, 4, rowIndex, product.PriceAtDiscount.ToString("N2"),
+                        HorizontalAlignment.Right);
+                    AddCell(_finTableGrid, 5, rowIndex, product.Sum.ToString("N2"), HorizontalAlignment.Right);
+                    AddCell(_finTableGrid, 6, rowIndex, product.SumAtDiscount.ToString("N2"),
+                        HorizontalAlignment.Right);
+                    AddCell(_finTableGrid, 7, rowIndex, product.Action.ToString(), HorizontalAlignment.Right);
+                    AddCell(_finTableGrid, 8, rowIndex, product.Gift.ToString(), HorizontalAlignment.Right);
+                    AddCell(_finTableGrid, 9, rowIndex, product.Action2.ToString(), HorizontalAlignment.Right);
+                    AddCell(_finTableGrid, 10, rowIndex, product.Mark, HorizontalAlignment.Center);
+
+                    totalSum += product.Sum;
+                    totalSumAtDiscount += product.SumAtDiscount;
+                    rowIndex++;
+                }
+
+                // 4. Итоговая строка — в замороженной сетке (v11), всегда видна
+                RenderFinTotal(totalSum, totalSumAtDiscount);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"✗ v9: ошибка отрисовки вкладки «товары(фин.)»: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Строка «Итого» в замороженной сетке _finTotalGrid (v11) — всегда видна
+        /// внизу фин. вкладки независимо от числа строк позиций.
+        /// </summary>
+        private void RenderFinTotal(decimal totalSum, decimal totalSumAtDiscount)
+        {
+            try
+            {
+                if (_finTotalGrid == null) return;
+
+                _finTotalGrid.Children.Clear();
+
+                var totalBorder = new Border
+                {
+                    BorderBrush = Brushes.Gray,
+                    BorderThickness = new Thickness(0, 2, 0, 0),
+                    Background = Brushes.LightBlue
+                };
+                Grid.SetColumnSpan(totalBorder, 11);
+                Grid.SetRow(totalBorder, 0);
+                _finTotalGrid.Children.Add(totalBorder);
+
+                AddFinBoldCell(_finTotalGrid, 4, 0, "Итого:", HorizontalAlignment.Right);
+                AddFinBoldCell(_finTotalGrid, 5, 0, totalSum.ToString("N2"), HorizontalAlignment.Right);
+                AddFinBoldCell(_finTotalGrid, 6, 0, totalSumAtDiscount.ToString("N2"),
+                    HorizontalAlignment.Right);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"✗ v11: ошибка отрисовки строки «Итого»: {ex.Message}");
+            }
+        }
+
+        /// <summary>Жирная ячейка итоговой строки фин. таблицы.</summary>
+        private void AddFinBoldCell(Grid grid, int column, int row, string text, HorizontalAlignment alignment)
+        {
+            var textBlock = new TextBlock
+            {
+                Text = text,
+                Margin = new Thickness(5, 0),
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = alignment,
+                TextWrapping = TextWrapping.NoWrap,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                FontSize = PRODUCT_FONT_SIZE,
+                FontWeight = FontWeight.Bold,
+                Foreground = Brushes.DarkBlue,
+                IsHitTestVisible = false
+            };
+
+            Grid.SetColumn(textBlock, column);
+            Grid.SetRow(textBlock, row);
+            grid.Children.Add(textBlock);
         }
 
         // Метод для снятия выделения
@@ -23130,7 +24326,7 @@ namespace Cash8Avalon
                         return;
                     }
 
-                    SelectProductRow(dataIndex);
+                    SelectProductRow(dataIndex, bottomAlign: true);
                     _productsScrollViewer?.Focus();
 
                     Console.WriteLine(
@@ -24262,6 +25458,9 @@ namespace Cash8Avalon
                 AddProductsGridRows(_productsTableGrid, ref _productsCurrentRow, _productsData);
 
                 Console.WriteLine($"✓ Grid товаров обновлен. Записей: {_productsData.Count}");
+
+                // v10: заголовок вкладки — актуальное число строк
+                UpdateTabHeaders();
             }
             catch (Exception ex)
             {
@@ -26005,20 +27204,79 @@ namespace Cash8Avalon
             return result;
         }
 
+        // =======================================================================
+        // v12: единый формат суммы в шапке чека — «сумма без скидки / итог».
+        //
+        // Слева — сумма позиций по базовым ценам (Sum = цена × количество),
+        // справа — итог после расчёта всех известных на данный момент акций
+        // (тот же тихий пересчёт ProcessingOfActions, что питает фин. вкладку).
+        //
+        // Раньше UpdateTotalSum писал в поле одно число (SumAtDiscount — со
+        // скидками позиций, но без акций) и затирал пару «X / Y», оставленную
+        // SendDataToCustomerScreen, — при инкременте количества в шапке
+        // оставалось одно число без разделителя.
+        // =======================================================================
+
+        /// <summary>Кэширует итог чека после акций (правое число шапки).</summary>
+        private void CacheHeaderFinalSum(decimal finalSum)
+        {
+            _lastHeaderFinalSum = Math.Round(finalSum, 2, MidpointRounding.AwayFromZero);
+            _headerFinalSumValid = true;
+        }
+
+        /// <summary>
+        /// Пишет в шапку чека пару «сумма без скидки / итог после акций» (N2).
+        /// Без override правое число берётся из кэша последнего пересчёта акций;
+        /// если пересчёта ещё не было — сумма позиций со скидками (SumAtDiscount).
+        /// </summary>
+        private void UpdateHeaderSumsField(decimal? finalSumOverride = null)
+        {
+            try
+            {
+                decimal fullSum = Math.Round(_productsData.Sum(p => p.Sum), 2,
+                    MidpointRounding.AwayFromZero);
+
+                decimal finalSum = finalSumOverride.HasValue
+                    ? Math.Round(finalSumOverride.Value, 2, MidpointRounding.AwayFromZero)
+                    : (_headerFinalSumValid
+                        ? _lastHeaderFinalSum
+                        : Math.Round(_productsData.Sum(p => p.SumAtDiscount), 2,
+                            MidpointRounding.AwayFromZero));
+
+                if (txtB_total_sum != null)
+                {
+                    txtB_total_sum.Text = $"{fullSum:N2} / {finalSum:N2}";
+                }
+
+                Console.WriteLine(
+                    $"✓ v12: шапка чека: без скидки={fullSum:N2}, итог после акций={finalSum:N2}");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"✗ v12: ошибка формирования суммы в шапке: {ex.Message}");
+            }
+        }
+
         private void UpdateTotalSum()
         {
             try
             {
+                // v9: любое изменение чека — отметка для фин. вкладки
+                // (пересчёт выполняется сразу, если вкладка сейчас видна)
+                MarkFinTabChanged();
+
+                // v10: счётчики строк в заголовках вкладок:
+                // «Товары(N)», «Сертификаты(N)», «товары(фин.)(N)»
+                UpdateTabHeaders();
+
                 decimal totalProducts = _productsData.Sum(p => p.SumAtDiscount);
                 decimal totalCertificates = _certificatesData.Sum(c => c.Nominal);
-                //decimal total = totalProducts + totalCertificates;
 
-                if (txtB_total_sum != null)
-                {
-                    txtB_total_sum.Text = totalProducts.ToString("N2"); // total.ToString("N2");
-                    Console.WriteLine(
-                        $"✓ Общая сумма обновлена: Товары={totalProducts:N2}, Сертификаты={totalCertificates:N2}");
-                }
+                // v12: в шапке всегда пара «сумма без скидки / итог после акций»
+                // (раньше здесь писалось одно число — SumAtDiscount без акций)
+                UpdateHeaderSumsField();
+                Console.WriteLine(
+                    $"✓ Общая сумма обновлена: Товары(со скидками позиций)={totalProducts:N2}, Сертификаты={totalCertificates:N2}");
             }
             catch (Exception ex)
             {
@@ -26493,6 +27751,7 @@ namespace Cash8Avalon
             if (certificatesFromPay == null || certificatesFromPay.Count == 0)
             {
                 _certificatesData.Clear();
+                UpdateTabHeaders(); // v10: сертификаты очищены — обновить заголовок
                 return;
             }
 
@@ -26514,6 +27773,8 @@ namespace Cash8Avalon
 
             // Обновляем Grid сертификатов если нужно
             //RefreshCertificatesGrid();
+
+            UpdateTabHeaders(); // v10: заголовок вкладки — актуальное число сертификатов
         }
 
         public async Task InsertIncidentRecordAsync(string tovar, string quantity, string type_of_operation,
@@ -26599,6 +27860,3 @@ namespace Cash8Avalon
         }
     }
 }
-
-
-
