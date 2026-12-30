@@ -13515,6 +13515,13 @@ namespace Cash8Avalon
             public string? req1265 { get; set; }
         }
 
+        // ★ v17: счётчик «сканов в полёте» — скан считается от входа в
+        // FindBarcodeOrCodeInTovarNewAsync до выхода (любой исход, включая
+        // исключение). >0 = последний скан ещё не дошёл до мутации чека.
+        // Читается гейтом в show_pay_form (ждёт/отказывает), пишется через
+        // Interlocked в обработчике скана.
+        private int _scansInFlight = 0;
+
         private bool _isPayFormOpening = false;
 
         public PaymentSnapshot LastPaymentSnapshot { get; set; }
@@ -13523,7 +13530,12 @@ namespace Cash8Avalon
         //private Window _activeDialog;
 
         // Модели данных
-        public Dictionary<string, uint> cdn_markers_result_check = new Dictionary<string, uint>();
+        public Dictionary<string, uint> markers_result_check = new Dictionary<string, uint>();
+        // v21.1: реквизиты 1260 (ФФД 1262-1265) проверки кода маркировки.
+        // Заполняются ПИОТ-проверкой (Piot.check_marker_code) при УСПЕШНОЙ
+        // проверке (онлайн и офлайн). Имя verifyCDN историческое (осталось
+        // от СДН) — сохранено, чтобы не ломать потребителей вне присланных
+        // файлов (формирование чека / ФН).
         public Dictionary<string, Requisite1260> verifyCDN = new Dictionary<string, Requisite1260>();
         public bool enable_delete = false;
         public string recharge_note = "";
@@ -17915,6 +17927,42 @@ namespace Cash8Avalon
 
             try
             {
+                // ★ v17: гейт «скан в полёте» — страховая сетка для путей добавления
+                // товара БЕЗ модального окна: маркированный товар (piot_check +
+                // фискальная проверка кода в драйвере) и весовой
+                // (опрос весов). Пока хотя бы один скан не дошёл до мутации чека,
+                // оплату не стартуем: ждём до 15 с, чтобы строка успела попасть
+                // в чек и в боевой пересчёт акций ниже; не дождались — понятный
+                // отказ. Для сертификатов это дублирующая страховка (там уже
+                // работает модальное окно проверки).
+                int scansInFlight = Volatile.Read(ref _scansInFlight);
+                if (scansInFlight > 0)
+                {
+                    Console.WriteLine("⚠ show_pay_form: скан ещё добавляется в чек — ожидание (до 15 с)...");
+                    LogRing("ОПЛАТА: нажата при незавершённом скане — ожидание (до 15 с)");
+                    int waitMs = 0;
+                    while (Volatile.Read(ref _scansInFlight) > 0 && !_isDisposed && waitMs < 15000)
+                    {
+                        await Task.Delay(50);
+                        waitMs += 50;
+                    }
+
+                    if (Volatile.Read(ref _scansInFlight) > 0)
+                    {
+                        LogRing("ОПЛАТА ОТКЛОНЕНА: скан не завершился за 15 с");
+                        FlushRing("Оплата при незавершённом скане");
+                        await MessageBoxHelper.Show(
+                            "Товар ещё добавляется в чек. Дождитесь завершения и повторите оплату.",
+                            "Оплата пока недоступна",
+                            MessageBoxButton.OK,
+                            MessageBoxType.Warning,
+                            this);
+                        return;
+                    }
+
+                    Console.WriteLine("✓ show_pay_form: скан завершился, продолжаем оплату");
+                }
+
                 // v13: если тихий пересчёт акций ещё в полёте — дожидаемся его
                 // завершения (до 15 с). Боевой расчёт ниже должен стартовать БЕЗ
                 // конкуренции: тихий пересчёт обнуляет и наполняет action_num_doc,
@@ -20699,6 +20747,11 @@ namespace Cash8Avalon
         {
             try
             {
+                // ★ v17: скан «в полёте» — увеличиваем счётчик ПЕРВЫМ делом, до любых
+                // гардов и await-ов. Декремент — в finally всего метода, поэтому любой
+                // ранний return/исключение корректно снимают счётчик.
+                Interlocked.Increment(ref _scansInFlight);
+
                 // ✅ ЗАЩИТА: Блокировка после попытки оплаты
                 if (await IsPaymentLockedAsync()) return;
 
@@ -20862,13 +20915,11 @@ namespace Cash8Avalon
                             }
                         }
 
-                        if (productData.IsCDNCheck())
+                        if (productData.IsMarkingCheck())
                         {
-                            bool cdnOk = MainStaticClass.IncludedPiot
-                                ? await MainStaticClass.piot_cdn_check(productData, marking_code, this)
-                                : await MainStaticClass.cdn_check(productData, marking_code, this);
+                            bool piotOk = await MainStaticClass.piot_check(productData, marking_code, this);
 
-                            if (!cdnOk)
+                            if (!piotOk)
                             {
                                 if (!productData.IsRefusalMarking())
                                 {
@@ -20887,7 +20938,7 @@ namespace Cash8Avalon
                         if (!await printingUsingLibraries.check_marking_code(
                                 marking_code,
                                 this.numdoc.ToString(),
-                                this.cdn_markers_result_check,
+                                this.markers_result_check,
                                 this.check_type.SelectedIndex))
                         {
                             LastTovar.Text = barcode;
@@ -21035,14 +21086,47 @@ namespace Cash8Avalon
                 // ✅ Проверка сертификата через сервер
                 if (productData.isCertificate())
                 {
+                    // ★ v17: локальная проверка ВЫНЕСЕНА ДО окна прогресса. Она быстрая
+                    // (локальная БД этой кассы), синхронный conn.Open() больше не тормозит
+                    // первый рендер окна, а её MessageBox («сертификат получен сегодня как
+                    // оплата» и ошибки соединения) открываются при ВКЛЮЧЁННОМ окне чека —
+                    // без конкуренции с модальным окном проверки.
                     // 1. Локальная проверка (не продавали ли мы его сегодня на этой кассе)
                     if (!await check_sertificate_for_sales(barcode))
                     {
                         return;
                     }
 
-                    // 2. Серверная проверка
-                    bool? isActive = await MainStaticClass.CheckCertificateStatusAsync(barcode, false, this, numdoc);
+                    // ★ v16: на время СЕРВЕРНОЙ проверки открываем кассиру МОДАЛЬНОЕ окно
+                    // «Проверка возможности продажи сертификата» (стиль окна обновлений
+                    // при старте программы). Пока окно открыто, окно чека не принимает
+                    // ввод — F8/оплату запустить нельзя, поэтому скан физически не может
+                    // «долететь» до оплаты и изменить чек (дыра чека 4295). Окно закрывается
+                    // в finally при любом исходе, ДО показа результата. Таймаут серверной
+                    // проверки не трогаем — он внутри CheckCertificateStatusAsync.
+                    // ★ v17: окно создано БЕЗ Topmost — модальность ShowDialog(this) сама
+                    // блокирует ввод, а окно ошибки из CheckCertificateStatusAsync обязано
+                    // открыться ПОВЕРХ прогресса (на Linux WM Topmost-прогресс перекрыл бы
+                    // его: кассир увидел бы «вечную проверку» вместо ошибки).
+                    bool? isActive = null;
+                    Window certCheckWindow = CreateCertificateCheckWindow(barcode);
+                    Task certCheckShowTask = null;
+                    try
+                    {
+                        certCheckShowTask = certCheckWindow.ShowDialog(this);
+
+                        // 2. Серверная проверка
+                        isActive = await MainStaticClass.CheckCertificateStatusAsync(barcode, false, this, numdoc);
+                    }
+                    finally
+                    {
+                        // Окно проверки закрываем при ЛЮБОМ исходе (ответ, отказ, ошибка)
+                        try { certCheckWindow.Close(); } catch { }
+                        if (certCheckShowTask != null)
+                        {
+                            try { await certCheckShowTask; } catch { }
+                        }
+                    }
 
                     if (isActive == true)
                     {
@@ -21255,6 +21339,106 @@ namespace Cash8Avalon
                         this);
                 }
             }
+            finally
+            {
+                // ★ v17: скан покинул обработчик при ЛЮБОМ исходе — снимаем «скан в полёте».
+                // finally (а не конец try) — чтобы декремент прошёл и при исключении,
+                // и при ранних return по всем гардам выше.
+                Interlocked.Decrement(ref _scansInFlight);
+            }
+        }
+
+        /// <summary>
+        /// ★ v16: модальное окно «Проверка возможности продажи сертификата» —
+        /// в стиле окна обновлений при старте программы (без рамок, синяя
+        /// шапка/рамка, статус-текст, бесконечный прогресс). Показывается на
+        /// время серверной проверки сертификата; пока окно открыто, окно чека
+        /// не принимает ввод — оплату запустить нельзя. Сборка в коде — как
+        /// в MessageBoxHelper (Border 0,122,204, CenterOwner).
+        /// ★ v17: без Topmost (диалоги ошибок проверки должны открываться
+        /// поверх прогресса) + подсказка о времени ожидания проверки.
+        /// </summary>
+        private Window CreateCertificateCheckWindow(string barcode)
+        {
+            var window = new Window
+            {
+                Title = "Проверка сертификата",
+                Width = 440,
+                CanResize = false,
+                CanMinimize = false,
+                CanMaximize = false,
+                ShowInTaskbar = false,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                SystemDecorations = WindowDecorations.None,
+                // ★ v17: БЕЗ Topmost — модальность ShowDialog(this) уже блокирует ввод,
+                // а окно ошибки из CheckCertificateStatusAsync (открывается ПОВЕРХ
+                // прогресса) обязано быть видимым и кликабельным: Topmost-прогресс
+                // перекрыл бы его на Linux WM — «вечная проверка» вместо ошибки.
+                SizeToContent = SizeToContent.Height,
+                Background = Brushes.Transparent
+            };
+
+            var mainBorder = new Border
+            {
+                Background = Brushes.White,
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0, 122, 204)),
+                BorderThickness = new Thickness(3),
+                CornerRadius = new CornerRadius(5)
+            };
+
+            var stack = new StackPanel { Margin = new Thickness(15) };
+
+            stack.Children.Add(new TextBlock
+            {
+                Text = "Проверка сертификата",
+                FontWeight = FontWeight.Bold,
+                FontSize = 16,
+                Foreground = new SolidColorBrush(Color.FromRgb(0, 122, 204)),
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+
+            stack.Children.Add(new TextBlock
+            {
+                Text = "Происходит проверка возможности продажи сертификата…",
+                FontSize = 13,
+                Margin = new Thickness(0, 12, 0, 0),
+                TextWrapping = TextWrapping.Wrap,
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+
+            stack.Children.Add(new TextBlock
+            {
+                Text = barcode,
+                FontSize = 12,
+                Foreground = Brushes.Gray,
+                Margin = new Thickness(0, 6, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+
+            // ★ v17: подсказка о времени ожидания — чтобы кассир не считал окно
+            // зависанием при длинной серверной проверке. 60 с — из старой
+            // реализации проверки (ds.Timeout = 60000) в Cash_check.cs; точный
+            // таймаут живёт в MainStaticClass.CheckCertificateStatusAsync.
+            stack.Children.Add(new TextBlock
+            {
+                Text = "Обычно проверка занимает несколько секунд (максимум — 60 с).",
+                FontSize = 11,
+                Foreground = Brushes.Gray,
+                Margin = new Thickness(0, 8, 0, 0),
+                TextWrapping = TextWrapping.Wrap,
+                HorizontalAlignment = HorizontalAlignment.Center
+            });
+
+            stack.Children.Add(new ProgressBar
+            {
+                IsIndeterminate = true,
+                MinHeight = 6,
+                Margin = new Thickness(0, 15, 0, 0)
+            });
+
+            mainBorder.Child = stack;
+            window.Content = mainBorder;
+            return window;
         }
 
         /// <summary>

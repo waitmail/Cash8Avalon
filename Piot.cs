@@ -1,5 +1,4 @@
-﻿
-using Npgsql;
+﻿using Npgsql;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -76,7 +75,7 @@ namespace Cash8Avalon
         //     string query = @"
         //     SELECT COALESCE(
         //         SUM(
-        //             CASE 
+        //             CASE
         //                 WHEN ch.check_type = 0 THEN 1
         //                 WHEN ch.check_type = 1 THEN -1
         //                 ELSE 0
@@ -99,7 +98,7 @@ namespace Cash8Avalon
         //         return Convert.ToInt32(result ?? 0);
         //     }
         // }
-        
+
         /// <summary>
         /// Баланс продаж/возвратов кода маркировки.
         /// excludeCheckGuid — guid ТЕКУЩЕГО документа (checks_header.guid):
@@ -171,7 +170,7 @@ namespace Cash8Avalon
         //    }
         //}
 
-        public async Task<bool> cdn_check_marker_code(List<string> codes, string mark_str, Int64 numdoc, string mark_str_cdn, Dictionary<string, string> d_tovar, Cash_check cash_Check, ProductData productData)
+        public async Task<bool> check_marker_code(List<string> codes, string mark_str, Int64 numdoc, string mark_str_esc, Dictionary<string, string> d_tovar, Cash_check cash_Check, ProductData productData)
         {
             bool result_check = false;
             StringBuilder sb = new StringBuilder();
@@ -193,7 +192,7 @@ namespace Cash8Avalon
                 name = "Cash8Avalon",
                 version = MainStaticClass.version(),
                 id = "89088fa8-8e26-4788-a2c8-128d403963c7",
-                token = checksumValue // Передаем контрольную сумму в token 
+                token = checksumValue // Передаем контрольную сумму в token
             };
 
             try
@@ -273,7 +272,7 @@ namespace Cash8Avalon
                 {
                     if (answer_check_mark.codes[0].errorCode == 0)
                     {
-                        if (!answer_check_mark.isCheckedOffline)//Это была онлайн проверка 
+                        if (!answer_check_mark.isCheckedOffline)//Это была онлайн проверка
                         {
                             //await MessageBox.Show("Онлайн проверка кода маркировки", "Онлайн", MessageBoxButton.OK, MessageBoxType.Info, cash_Check);
                             string s = "ТОВАР НЕ МОЖЕТ БЫТЬ ПРОДАН!\r\n";
@@ -290,7 +289,7 @@ namespace Cash8Avalon
                                             if (cash_Check.check_type.SelectedIndex == 0)
                                             {
                                                 sb.AppendLine("Вы не являетесь владельцем!".ToUpper());
-                                                MainStaticClass.write_cdn_log("CDN Код маркировки " + mark_str_cdn + " Вы не являетесь владельцем ", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
+                                                MainStaticClass.write_cdn_log("Код маркировки " + mark_str_esc + " Вы не являетесь владельцем ", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
                                             }
                                         }
                                     }
@@ -304,28 +303,28 @@ namespace Cash8Avalon
                             if (!answer_check_mark.codes[0].valid)
                             {
                                 sb.AppendLine("Результат проверки валидности структуры КИ / КиЗ не прошла проверку !".ToUpper());
-                                MainStaticClass.write_event_in_log("CDN Код маркировки " + mark_str_cdn + "Проверки валидности структуры КИ / КиЗ не прошла проверку !", "Документ чек", cash_Check.numdoc.ToString());
+                                MainStaticClass.write_event_in_log("Код маркировки " + mark_str_esc + "Проверки валидности структуры КИ / КиЗ не прошла проверку !", "Документ чек", cash_Check.numdoc.ToString());
                             }
 
                             if (!answer_check_mark.codes[0].found)
                             {
                                 sb.AppendLine("Не найден в ГИС МТ!".ToUpper());
-                                MainStaticClass.write_event_in_log("CDN Код маркировки " + mark_str_cdn + " не найден в ГИС МТ", "Документ чек", cash_Check.numdoc.ToString());
+                                MainStaticClass.write_event_in_log("Код маркировки " + mark_str_esc + " не найден в ГИС МТ", "Документ чек", cash_Check.numdoc.ToString());
                                 if ((!answer_check_mark.codes[0].realizable) && (!answer_check_mark.codes[0].sold))
                                 {
                                     sb.AppendLine("Нет информации о вводе в оборот!".ToUpper());
-                                    MainStaticClass.write_cdn_log("CDN Код маркировки " + mark_str_cdn + " нет информации о вводе в оборот. ", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
+                                    MainStaticClass.write_cdn_log("Код маркировки " + mark_str_esc + " нет информации о вводе в оборот. ", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
                                 }
                             }
 
                             if (answer_check_mark.codes[0].found)
                             {
-                                if (answer_check_mark.codes[0].groupIds[0] != 3)//Для табака исключение 
+                                if (answer_check_mark.codes[0].groupIds[0] != 3)//Для табака исключение
                                 {
                                     if ((!answer_check_mark.codes[0].realizable) && (!answer_check_mark.codes[0].sold) && (answer_check_mark.codes[0].utilised))
                                     {
                                         sb.AppendLine("Нет информации о вводе в оборот!".ToUpper());
-                                        MainStaticClass.write_cdn_log("CDN Код маркировки " + mark_str_cdn + " нет информации о вводе в оборот. ", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
+                                        MainStaticClass.write_cdn_log("Код маркировки " + mark_str_esc + " нет информации о вводе в оборот. ", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
                                     }
                                 }
                             }
@@ -333,13 +332,13 @@ namespace Cash8Avalon
                             if (!answer_check_mark.codes[0].utilised)
                             {
                                 sb.AppendLine("Эмитирован, но нет информации о его нанесении!".ToUpper());
-                                MainStaticClass.write_cdn_log("CDN Код маркировки " + mark_str_cdn + " эмитирован, но нет информации о его нанесении. ", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
+                                MainStaticClass.write_cdn_log("Код маркировки " + mark_str_esc + " эмитирован, но нет информации о его нанесении. ", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
                             }
 
                             if (!answer_check_mark.codes[0].verified)
                             {
                                 sb.AppendLine("Не пройдена криптографическая проверка!".ToUpper());
-                                MainStaticClass.write_cdn_log("CDN Код маркировки " + mark_str_cdn + "  не пройдена криптографическая проверка.", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
+                                MainStaticClass.write_cdn_log("Код маркировки " + mark_str_esc + "  не пройдена криптографическая проверка.", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
                             }
 
                             if (answer_check_mark.codes[0].sold)
@@ -347,14 +346,14 @@ namespace Cash8Avalon
                                 if (cash_Check.check_type.SelectedIndex == 0)
                                 {
                                     sb.AppendLine("Уже выведен из оборота!".ToUpper());
-                                    MainStaticClass.write_cdn_log("CDN Код маркировки " + mark_str_cdn + "  уже выведен из оборота.", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
+                                    MainStaticClass.write_cdn_log("Код маркировки " + mark_str_esc + "  уже выведен из оборота.", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
                                 }
                             }
 
                             if (answer_check_mark.codes[0].isBlocked)
                             {
                                 sb.AppendLine("Заблокирован по решению ОГВ!".ToUpper());
-                                MainStaticClass.write_cdn_log("CDN Код маркировки " + mark_str_cdn + "  заблокирован по решению ОГВ.", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
+                                MainStaticClass.write_cdn_log("Код маркировки " + mark_str_esc + "  заблокирован по решению ОГВ.", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
                             }
 
                             if (answer_check_mark.codes[0].expireDate.Year > 2000)
@@ -362,7 +361,7 @@ namespace Cash8Avalon
                                 if (answer_check_mark.codes[0].expireDate < DateTime.Now)
                                 {
                                     sb.AppendLine("Истек срок годности!".ToUpper());
-                                    MainStaticClass.write_cdn_log("CDN У товара с кодом маркировки " + mark_str_cdn + "  истек срок годности.", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
+                                    MainStaticClass.write_cdn_log("У товара с кодом маркировки " + mark_str_esc + "  истек срок годности.", cash_Check.numdoc.ToString(), codes[0].ToString(), "1");
                                 }
                             }
 
@@ -399,7 +398,7 @@ namespace Cash8Avalon
                                 await MessageBox.Show(sb.ToString(), "Ошибки при работе с ПИот", MessageBoxButton.OK, MessageBoxType.Error);
                             }
                         }
-                        else//это была офлайн проверка 
+                        else//это была офлайн проверка
                         {
                             //await MessageBox.Show("Офлайн проверка кода маркировки заблокирован = " + answer_check_mark.codes[0].isBlocked.ToString(), "Офлайн", MessageBoxButton.OK, MessageBoxType.Info, cash_Check);
 
@@ -471,7 +470,7 @@ namespace Cash8Avalon
             catch (Exception ex)
             {
                 await MessageBoxHelper.Show(ex.Message + "\r\n" + ex.StackTrace, "Ошибка при запросе к ПИот", MessageBoxButton.OK, MessageBoxType.Error, cash_Check);
-                MainStaticClass.write_cdn_log("CDN Код маркировки " + mark_str_cdn + ex.Message + "\r\n" + ex.StackTrace, cash_Check.numdoc.ToString(), codes[0].ToString(), "2");
+                MainStaticClass.write_cdn_log("Код маркировки " + mark_str_esc + ex.Message + "\r\n" + ex.StackTrace, cash_Check.numdoc.ToString(), codes[0].ToString(), "2");
                 result_check = false;
             }
 

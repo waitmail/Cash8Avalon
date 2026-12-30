@@ -282,7 +282,7 @@ namespace Cash8Avalon
                             if (Convert.ToBoolean(reader["its_certificate"])) flags |= ProductFlags.Certificate;
                             if (Convert.ToBoolean(reader["its_marked"])) flags |= ProductFlags.Marked;
                             if (Convert.ToBoolean(reader["refusal_of_marking"])) flags |= ProductFlags.RefusalMarking;
-                            if (Convert.ToBoolean(reader["cdn_check"])) flags |= ProductFlags.CDNCheck;
+                            if (Convert.ToBoolean(reader["cdn_check"])) flags |= ProductFlags.MarkingCheck;
                             if (Convert.ToBoolean(reader["fractional"])) flags |= ProductFlags.Fractional;
                             if (Convert.ToBoolean(reader["rr_not_control_owner"])) flags |= ProductFlags.RrNotControlOwner;
 
@@ -550,7 +550,7 @@ namespace Cash8Avalon
             if (Convert.ToBoolean(reader["its_marked"])) flags |= ProductFlags.Marked;
             if (Convert.ToBoolean(reader["refusal_of_marking"])) flags |= ProductFlags.RefusalMarking;
             if (Convert.ToBoolean(reader["rr_not_control_owner"])) flags |= ProductFlags.RrNotControlOwner;
-            if (Convert.ToBoolean(reader["cdn_check"])) flags |= ProductFlags.CDNCheck;
+            if (Convert.ToBoolean(reader["cdn_check"])) flags |= ProductFlags.MarkingCheck;
             if (Convert.ToBoolean(reader["fractional"])) flags |= ProductFlags.Fractional;
 
             return new ProductData(code, name, price, flags);

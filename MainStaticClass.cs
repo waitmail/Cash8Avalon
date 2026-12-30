@@ -45,7 +45,7 @@ namespace Cash8Avalon
 
         // Флаг, что время было успешно получено хотя бы раз
         private static bool _hasValidTime = false;
-              
+
 
         // Добавьте SemaphoreSlim для асинхронной блокировки
         private static readonly SemaphoreSlim _asyncLock = new SemaphoreSlim(1, 1);
@@ -248,7 +248,6 @@ namespace Cash8Avalon
         //private static int self_service_kiosk = -1;
         private static string id_acquirer_terminal = "00000000";
         private static string ip_address_acquiring_terminal = "000000000000000";
-        //private static int enable_cdn_markers = -1;
         private static int version2_marking = -1;
         private static int authorization_required = -1;
         private static int static_guid_in_print = -1;
@@ -256,7 +255,6 @@ namespace Cash8Avalon
         private static IFptr _fptr = null;
         private static string cdn_token = "";
         private static int this_new_database = 0;
-        private static CDN.CDN_List CDN_list = null;
         private static string fiscal_drive_number = "";//номер фискального регистратора 
         private static int get_weight_automatically = -1;
         private static string scale_serial_port = "";
@@ -296,32 +294,30 @@ namespace Cash8Avalon
             return digits;
         }
 
-        public async static Task<bool> piot_cdn_check(ProductData productData, string mark_str, Cash_check check)
+        public async static Task<bool> piot_check(ProductData productData, string mark_str, Cash_check check)
         {
             bool result = true;
-            string mark_str_cdn = "";
+            string mark_str_esc = "";
 
-            if (productData.IsCDNCheck())
+            if (productData.IsMarkingCheck())
             {
-                if (MainStaticClass.CashDeskNumber != 9)// && MainStaticClass.EnableCdnMarkers == 1
+                if (MainStaticClass.CashDeskNumber != 9)
                 {
                     if (MainStaticClass.CDN_Token == "")
                     {
-                        await MessageBox.Show("В этой кассе не заполнен CDN токен, \r\n ПРОДАЖА ДАННОГО ТОВАРА НЕВОЗМОЖНА ! ", "Проверка CDN");
+                        await MessageBox.Show("В этой кассе не заполнен токен маркировки, \r\n ПРОДАЖА ДАННОГО ТОВАРА НЕВОЗМОЖНА ! ", "Проверка маркировки");
                         result = false;
                     }
                     else
                     {
-                        //CDN cdn = new CDN();
                         Piot piot = new Piot();
                         List<string> codes = new List<string>();
-                        mark_str_cdn = mark_str.Replace("\u001d", @"\u001d");
-                        codes.Add(mark_str_cdn);
-                        mark_str_cdn = mark_str_cdn.Replace("'", "\'");
+                        mark_str_esc = mark_str.Replace("\u001d", @"\u001d");
+                        codes.Add(mark_str_esc);
+                        mark_str_esc = mark_str_esc.Replace("'", "\'");
                         Dictionary<string, string> d_tovar = new Dictionary<string, string>();
                         d_tovar[productData.Name] = productData.Code.ToString();
-                        //result = await piot.cdn_check_marker_code(codes, mark_str, check.numdoc, check.request, mark_str_cdn, d_tovar, check, productData);
-                        result = await piot.cdn_check_marker_code(codes, mark_str, check.numdoc, mark_str_cdn, d_tovar, check, productData);
+                        result = await piot.check_marker_code(codes, mark_str, check.numdoc, mark_str_esc, d_tovar, check, productData);
                     }
 
                 }
@@ -706,7 +702,7 @@ namespace Cash8Avalon
 
             return _offline.Value;
         }
-        
+
         /// <summary>
         /// Асинхронный метод для получения статуса Offline из БД.
         /// При первом вызове обращается к БД и кэширует результат. 
@@ -773,7 +769,7 @@ namespace Cash8Avalon
         public static bool PiotError203
         {
             get
-            {               
+            {
                 return piot_error_203;
             }
             set
@@ -1466,128 +1462,6 @@ namespace Cash8Avalon
         }
 
 
-        private static CDN.CDN_List DeepCopyCDN_List(CDN.CDN_List original)
-        {
-            CDN.CDN_List copy = new CDN.CDN_List
-            {
-                code = original.code,
-                description = original.description,
-                createDateTime = original.createDateTime,
-                hosts = original.hosts.Select(h => new CDN.Host
-                {
-                    host = h.host,
-                    avgTimeMs = h.avgTimeMs,
-                    latensy = h.latensy,
-                    dateTime = h.dateTime
-                }).ToList()
-            };
-            return copy;
-        }
-
-        public static CDN.CDN_List CDN_List
-        {
-            get
-            {
-                if (CDN_list == null)
-                {
-                    CDN cdn = new CDN();
-                    CDN_list = cdn.get_cdn_list();
-                    //обновить кеш                     
-                    //update_cash_cdn(CDN_list);
-                }
-
-                //return DeepCopyCDN_List(CDN_list);//Здесь отдаем копию там дальше будут отборы, а сохранять нужно весь оргинальный список 
-                return CDN_list;
-            }
-            set
-            {
-                CDN_list = null;//Если CDN сервера недоступны, то таким образом мы обнуляем весь список 
-            }
-        }
-
-
-        // Если при проверке продукции через CDN-площадку 3 раза подряд не удаётся получить ответ на
-        //запрос в течение 1.5 секунд, то необходимо пометить в своей информационной системе эту
-        //площадку на 15 минут как недоступную и переключиться на следующую по приоритету в списке
-        //CDN-площадку
-        //public static void UpdateHostDateTimeCdnHost(string hostName, DateTime newDateTime)
-        //{
-        //    // Найти хост с указанным именем
-        //    CDN.Host hostToUpdate = CDN_list.hosts.FirstOrDefault(h => h.host == hostName);
-
-        //    // Если хост найден, обновить его dateTime
-        //    if (hostToUpdate != null)
-        //    {
-        //        hostToUpdate.dateTime = newDateTime;
-        //    }
-        //    else
-        //    {
-        //        MessageBox.Show("При попытке присвоить новое значение dateTime в классе   CDN.Host произошло исключение  Host not found.");
-        //    }
-        //}
-
-        //private static void update_cash_cdn(CDN.CDN_List cdn_list)
-        //{
-        //    using (NpgsqlConnection conn = MainStaticClass.NpgsqlConn())
-        //    {
-        //        NpgsqlCommand command = null;
-
-        //        try
-        //        {
-        //            conn.Open();
-
-        //            foreach (CDN.Host host in cdn_list.hosts)
-        //            {
-        //                using (command = new NpgsqlCommand())
-        //                {
-        //                    command.Connection = conn;
-
-        //                    // Обновление
-        //                    command.CommandText = "UPDATE cdn_cash SET latensy = @latensy, date = @date WHERE host = @host";
-        //                    command.Parameters.AddWithValue("@date", DateTime.Now);
-        //                    command.Parameters.AddWithValue("@latensy", host.latensy);
-        //                    command.Parameters.AddWithValue("@host", host.host);
-
-        //                    int rowsaffected = command.ExecuteNonQuery();
-
-        //                    // Вставка, если обновление не затронуло ни одной строки
-        //                    if (rowsaffected == 0)
-        //                    {
-        //                        command.CommandText = "INSERT INTO cdn_cash(host, latensy, date) VALUES (@host, @latensy, @date)";
-        //                        command.Parameters.Clear();
-        //                        command.Parameters.AddWithValue("@date", DateTime.Now);
-        //                        command.Parameters.AddWithValue("@latensy", host.latensy);
-        //                        command.Parameters.AddWithValue("@host", host.host);
-
-        //                        command.ExecuteNonQuery();
-        //                    }
-        //                }
-        //            }
-        //        }
-        //        catch (NpgsqlException ex)
-        //        {
-        //            MessageBox.Show("Ошибка при обновлении кеша cdn update_cash_cdn: " + ex.Message);
-        //        }
-        //        catch (Exception ex)
-        //        {
-        //            MessageBox.Show("Ошибка при обновлении кеша cdn update_cash_cdn: " + ex.Message);
-        //        }
-        //        finally
-        //        {
-        //            if (conn.State == System.Data.ConnectionState.Open)
-        //            {
-        //                conn.Close();
-        //            }
-        //            if (command != null)
-        //            {
-        //                command.Dispose();
-        //            }
-        //        }
-        //    }
-        //}
-
-
-
         public static string check_fractional_tovar(string tovar_code)
         {
             string result = "piece";
@@ -2062,7 +1936,7 @@ namespace Cash8Avalon
         /// 
         /// </summary>
         /// <returns></returns>
-        public async static Task<double[]> get_cash_on_type_payment(string numdoc,Window owner)
+        public async static Task<double[]> get_cash_on_type_payment(string numdoc, Window owner)
         {
             double[] result = new double[3];
             result[0] = 0;
@@ -2084,7 +1958,7 @@ namespace Cash8Avalon
                 reader.Close();
                 command.Dispose();
                 conn.Close();
-            }            
+            }
             catch (Exception ex)
             {
                 await MessageBox.Show("Произошли ошибки при получении сумм по типам оплаты" + ex.Message, "get_cash_on_type_payment", MessageBoxButton.OK, MessageBoxType.Error, owner);
@@ -2293,7 +2167,7 @@ namespace Cash8Avalon
         {
             get
             {
-                if ((_fptr == null)&&(!Avalonia.Controls.Design.IsDesignMode))
+                if ((_fptr == null) && (!Avalonia.Controls.Design.IsDesignMode))
                 {
                     _fptr = new Fptr();
                     setConnectSetting(_fptr);
@@ -2307,7 +2181,7 @@ namespace Cash8Avalon
                 return _fptr;
             }
         }
-        
+
         public static void CloseFn()
         {
             if (_fptr == null) return;
@@ -2567,54 +2441,6 @@ namespace Cash8Avalon
         }
 
 
-        //public static int EnableCdnMarkers
-        //{
-        //    get
-        //    {
-        //        if (enable_cdn_markers == -1)
-        //        {
-
-        //            NpgsqlConnection conn = MainStaticClass.NpgsqlConn();
-        //            try
-        //            {
-        //                conn.Open();
-        //                string query = "SELECT enable_cdn_markers FROM constants";
-        //                NpgsqlCommand command = new NpgsqlCommand(query, conn);
-        //                object result_query = command.ExecuteScalar();
-        //                if (Convert.ToBoolean(result_query) == false)
-        //                {
-        //                    enable_cdn_markers = 0;
-        //                }
-        //                else
-        //                {
-        //                    enable_cdn_markers = 1;
-        //                }
-        //            }
-        //            catch (NpgsqlException ex)
-        //            {
-        //                enable_cdn_markers = 0;
-        //                MessageBox.Show("Ошибка при чтении флага о том что разрешена работа с CDN серверами " + ex.Message);
-        //            }
-        //            catch (Exception ex)
-        //            {
-        //                enable_cdn_markers = 0;
-        //                MessageBox.Show("Ошибка при чтении флага о том что разрешена работа с CDN серверами " + ex.Message);
-        //            }
-        //            finally
-        //            {
-        //                if (conn.State == ConnectionState.Open)
-        //                {
-        //                    conn.Close();
-        //                }
-        //            }
-        //        }                
-        //        return enable_cdn_markers;
-        //    }
-        //    set
-        //    {
-        //        enable_cdn_markers = value;
-        //    }
-        //}
 
 
         /// <summary>
@@ -3529,73 +3355,6 @@ namespace Cash8Avalon
         }
 
 
-        //public static bool piot_cdn_check(ProductData productData, string mark_str, ListViewItem lvi, Cash_check check)
-        //{
-        //    bool result = true;
-        //    string mark_str_cdn = "";
-
-        //    if (productData.IsCDNCheck())
-        //    {
-        //        if (MainStaticClass.CashDeskNumber != 9)// && MainStaticClass.EnableCdnMarkers == 1
-        //        {
-        //            if (MainStaticClass.CDN_Token == "")
-        //            {
-        //                MessageBox.Show("В этой кассе не заполнен CDN токен, \r\n ПРОДАЖА ДАННОГО ТОВАРА НЕВОЗМОЖНА ! ", "Проверка CDN");
-        //                result = false;
-        //            }
-        //            else
-        //            {
-        //                //CDN cdn = new CDN();
-        //                PIOT piot = new PIOT();
-        //                List<string> codes = new List<string>();
-        //                mark_str_cdn = mark_str.Replace("\u001d", @"\u001d");
-        //                codes.Add(mark_str_cdn);
-        //                mark_str_cdn = mark_str_cdn.Replace("'", "\'");
-        //                Dictionary<string, string> d_tovar = new Dictionary<string, string>();
-        //                d_tovar[lvi.SubItems[1].Text] = lvi.SubItems[0].Text;
-        //                //result = cdn.cdn_check_marker_code(codes, mark_str, check.numdoc, ref check.request, mark_str_cdn, d_tovar, check, productData);
-        //                result = piot.cdn_check_marker_code(codes, mark_str, check.numdoc, ref check.request, mark_str_cdn, d_tovar, check, productData);
-        //            }
-
-        //        }
-        //    }
-
-        //    return result;
-        //}
-
-
-        //public static bool cdn_check(ProductData productData, string mark_str, ListViewItem lvi, Cash_check check)
-        //{
-        //    bool result = true;
-        //    string mark_str_cdn = "";
-
-        //    if (productData.IsCDNCheck())
-        //    {
-        //        if (MainStaticClass.CashDeskNumber != 9)// && MainStaticClass.EnableCdnMarkers == 1
-        //        {
-        //            if (MainStaticClass.CDN_Token == "")
-        //            {
-        //                MessageBox.Show("В этой кассе не заполнен CDN токен, \r\n ПРОДАЖА ДАННОГО ТОВАРА НЕВОЗМОЖНА ! ", "Проверка CDN");
-        //                result = false;
-        //            }
-        //            else
-        //            {
-        //                CDN cdn = new CDN();
-        //                List<string> codes = new List<string>();
-        //                mark_str_cdn = mark_str.Replace("\u001d", @"\u001d");
-        //                codes.Add(mark_str_cdn);
-        //                mark_str_cdn = mark_str_cdn.Replace("'", "\'");
-        //                Dictionary<string, string> d_tovar = new Dictionary<string, string>();
-        //                d_tovar[lvi.SubItems[1].Text] = lvi.SubItems[0].Text;
-        //                result = cdn.cdn_check_marker_code(codes, mark_str, check.numdoc, ref check.request, mark_str_cdn, d_tovar, check, productData);
-        //            }
-        //        }
-        //    }
-
-        //    return result;
-        //}
-
-
         /// <summary>
         /// получает строкове 
         /// представление текущей валюты
@@ -3958,7 +3717,7 @@ namespace Cash8Avalon
         //     fptr.setSingleSetting(AtolConstants.LIBFPTR_SETTING_USE_COMMODITY_NAME_FOR_ADVANCE, "1");
         //     fptr.applySingleSettings();
         // }
-        
+
         private static void setConnectSetting(IFptr fptr)
         {
             if (MainStaticClass.GetVariantConnectFN == 0)
@@ -4204,12 +3963,12 @@ namespace Cash8Avalon
         {
             bool result = true;
 
-//#if DEBUG
-//            if (System.Diagnostics.Debugger.IsAttached)
-//            {
-//                System.Diagnostics.Debugger.Break();
-//            }
-//#endif
+            //#if DEBUG
+            //            if (System.Diagnostics.Debugger.IsAttached)
+            //            {
+            //                System.Diagnostics.Debugger.Break();
+            //            }
+            //#endif
 
 
             string count_day = CryptorEngine.get_count_day();
@@ -4242,17 +4001,17 @@ namespace Cash8Avalon
             string data = JsonConvert.SerializeObject(resultGetData, Newtonsoft.Json.Formatting.Indented, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
             data_encrypt = CryptorEngine.Encrypt(data, true, key);
             var ds = MainStaticClass.get_ds();
-            
-                ds.Timeout = 60000;
-                try
-                {
-                    ds.GetDataForCasheV8Successfully(nick_shop, data_encrypt, MainStaticClass.GetWorkSchema.ToString());
-                }
-                catch
-                {
-                    result = false;
-                }
-            
+
+            ds.Timeout = 60000;
+            try
+            {
+                ds.GetDataForCasheV8Successfully(nick_shop, data_encrypt, MainStaticClass.GetWorkSchema.ToString());
+            }
+            catch
+            {
+                result = false;
+            }
+
 
             return result;
         }
@@ -4315,7 +4074,7 @@ namespace Cash8Avalon
 
             // Return the hexadecimal string.
             return sBuilder.ToString();
-        }        
+        }
 
         public static IWebProxy CreateWebProxyWithCredentials(String sUrl, string ProxyUserName, string ProxyUserPassword, string sAuthType, string ProxyUserDomain)
         {
@@ -4629,7 +4388,7 @@ namespace Cash8Avalon
             }
 
             return result;
-        
+
         }
 
         public static async Task<int> get_documents_not_out_async()
@@ -4760,28 +4519,28 @@ namespace Cash8Avalon
         //         // conn.Close() не нужен, using делает Dispose, который закрывает соединение
         //     }
         // }
-        
+
         public static async Task<int> get_documents_out_of_the_range_of_dates_async()
         {
             int result = 0;
-        
+
             // 1. Получаем время.
             DateTime serverTime = await TimeSync.GetServerTimeAsync().ConfigureAwait(false);
-        
+
             if (serverTime == DateTime.MinValue)
             {
                 MainStaticClass.write_event_in_log("Ошибка получения серверного времени (DateTime.MinValue)", "get_documents_out_of_the_range_of_dates_async", "-1");
                 return -1;
             }
-        
+
             // Вычисляем границы диапазона заранее, чтобы вывести их в лог
             DateTime startData = serverTime.AddDays(-31);
             DateTime currentData = serverTime.AddHours(2);
-        
+
             // Пишем в лог серверное время и рассчитанные границы
             string logMessage = $"Серверное время: {serverTime:yyyy-MM-dd HH:mm:ss}. Диапазон поиска: с {startData:yyyy-MM-dd HH:mm:ss} по {currentData:yyyy-MM-dd HH:mm:ss}";
             MainStaticClass.write_event_in_log(logMessage, "get_documents_out_of_the_range_of_dates_async", "0");
-        
+
             // 2. Используем using и await
             using (var conn = MainStaticClass.NpgsqlConn())
             {
@@ -4789,20 +4548,20 @@ namespace Cash8Avalon
                 {
                     // Асинхронное открытие
                     await conn.OpenAsync().ConfigureAwait(false);
-        
+
                     string query = "SELECT COUNT(*) FROM checks_header WHERE (date_time_write < @start_data OR date_time_write > @current_data) AND is_sent = 0";
-        
+
                     using (var command = new NpgsqlCommand(query, conn))
                     {
                         // Передаем заранее вычисленные переменные
                         command.Parameters.AddWithValue("@start_data", startData);
                         command.Parameters.AddWithValue("@current_data", currentData);
-        
+
                         // Асинхронное выполнение
                         var scalarResult = await command.ExecuteScalarAsync().ConfigureAwait(false);
                         result = Convert.ToInt32(scalarResult);
                     }
-        
+
                     return result;
                 }
                 catch (NpgsqlException ex)
@@ -6161,7 +5920,7 @@ namespace Cash8Avalon
             }
 
         }
-       
+
 
         public static Int16 CashDeskNumber
         {
@@ -6182,7 +5941,7 @@ namespace Cash8Avalon
                         // Кидаем показ MessageBox в очередь UI потока (Fire-and-forget)
                         Dispatcher.UIThread.InvokeAsync(async () =>
                         {
-                            await MessageBox.Show("Ошибка при получении номера кассы: " + ex.Message, "CashDeskNumber", MessageBoxButton.OK, MessageBoxType.Error,MainStaticClass.MainWindow);
+                            await MessageBox.Show("Ошибка при получении номера кассы: " + ex.Message, "CashDeskNumber", MessageBoxButton.OK, MessageBoxType.Error, MainStaticClass.MainWindow);
                         });
                     }
                     finally
@@ -6458,7 +6217,7 @@ namespace Cash8Avalon
                 }
             }
         }
-       
+
         public static bool exists_update_prorgam()
         {
             bool result = false;
@@ -6529,38 +6288,6 @@ namespace Cash8Avalon
             return dt;
         }
 
-        public async static Task<bool> cdn_check(ProductData productData, string mark_str, Cash_check check)
-        {
-            bool result = true;
-            string mark_str_cdn = "";
-
-            if (productData.IsCDNCheck())
-            {
-                if (MainStaticClass.CashDeskNumber != 9)// && MainStaticClass.EnableCdnMarkers == 1
-                {
-                    if (MainStaticClass.CDN_Token == "")
-                    {
-                        await MessageBox.Show("В этой кассе не заполнен CDN токен, \r\n ПРОДАЖА ДАННОГО ТОВАРА НЕВОЗМОЖНА ! ", "Проверка CDN", check);
-                        result = false;
-                    }
-                    else
-                    {
-                        CDN cdn = new CDN();
-                        List<string> codes = new List<string>();
-                        mark_str_cdn = mark_str.Replace("\u001d", @"\u001d");
-                        codes.Add(mark_str_cdn);
-                        mark_str_cdn = mark_str_cdn.Replace("'", "\'");
-                        Dictionary<string, string> d_tovar = new Dictionary<string, string>();
-                        //d_tovar[lvi.SubItems[1].Text] = lvi.SubItems[0].Text;
-                        d_tovar[productData.Name] = productData.Code.ToString();
-                        result = await cdn.cdn_check_marker_code(codes, mark_str, check.numdoc, check.request, mark_str_cdn, d_tovar, check, productData);
-                    }
-                }
-            }
-
-            return result;
-        }        
-
         public static async Task<bool> CheckNewVersionProgrammAsync()
         {
             bool result = false;
@@ -6621,7 +6348,7 @@ namespace Cash8Avalon
             }
 
             return result;
-        }        
+        }
 
         // Основной публичный метод для проверки доступности ПИОТ
         public async static Task<bool> CheckPiotAvailable(Window owner)
@@ -6870,7 +6597,7 @@ namespace Cash8Avalon
 
 
     }
-    
+
 
 
     public static class ModalWindowHelper

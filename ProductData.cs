@@ -10,7 +10,7 @@ public enum ProductFlags : byte
     None = 0,
     Certificate = 1 << 0,
     Marked = 1 << 1,
-    CDNCheck = 1 << 2,
+    MarkingCheck = 1 << 2,
     Fractional = 1 << 3,
     RefusalMarking = 1 << 4,
     RrNotControlOwner = 1 << 5
@@ -47,9 +47,9 @@ public class ProductData
         return (Flags & ProductFlags.Marked) != 0;
     }
 
-    public bool IsCDNCheck()
+    public bool IsMarkingCheck()
     {
-        return (Flags & ProductFlags.CDNCheck) != 0;
+        return (Flags & ProductFlags.MarkingCheck) != 0;
     }
 
     public bool IsFractional()
@@ -122,6 +122,5 @@ public class ProductData
     {
         return DecompressString(Name);
     }
-
 
 }

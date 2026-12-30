@@ -13,7 +13,6 @@ using System.IO;
 using System.Numerics;
 using System.Reflection.Emit;
 using System.Threading.Tasks;
-using static Cash8Avalon.CDN;
 using static Cash8Avalon.LoadDataWebService;
 using static Npgsql.Replication.PgOutput.Messages.RelationMessage;
 using static System.Runtime.InteropServices.JavaScript.JSType;
@@ -615,6 +614,7 @@ namespace Cash8Avalon
             queries.Add("ALTER TABLE IF EXISTS public.constants ADD COLUMN offline2 boolean NOT NULL DEFAULT true;");
             queries.Add("CREATE INDEX IF NOT EXISTS _client_phone_pattern_ ON public.clients(phone text_pattern_ops);CREATE INDEX IF NOT EXISTS _clients_code_pattern_ ON public.clients(code text_pattern_ops);ANALYZE public.clients;");
             queries.Add("CREATE TABLE IF NOT EXISTS public.client_usage(code varchar(13) PRIMARY KEY,    use_count     integer NOT NULL DEFAULT 0,    last_use_date timestamp)");
+            queries.Add("ALTER TABLE IF EXISTS public.clients ADD COLUMN notify_security smallint;");
 
 
             // ==== Интернет-заказа: миграция структуры БД ====
